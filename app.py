@@ -2312,6 +2312,91 @@ css_rules = f"""
         }}
     }}
 
+    /* =========================================================================
+       Direct Browser Print Styles (Ctrl+P support)
+       ========================================================================= */
+    @media print {{
+        @page {{
+            size: legal portrait;
+            margin: 0;
+        }}
+
+        /* Hide all Streamlit shell elements, navigation, forms, buttons, and popups */
+        header, footer, [data-testid="stSidebar"], .stAppHeader, .app-header-bar,
+        .btn-overlay-print, .btn-overlay-close, .btn-overlay-dl, .btn-reopen-preview,
+        .preview-top-bar, .prompt-modal-backdrop, [data-testid="stForm"],
+        [data-testid="stButton"], .stDownloadButton, [data-testid="stDownloadButton"],
+        .stTabs, hr, .panel-title, .status-banner-wrap, #another-prompt-modal,
+        .stElementToolbar, [data-testid="stToolbar"] {{
+            display: none !important;
+        }}
+
+        html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMainBlockContainer"], .main {{
+            background: #ffffff !important;
+            color: #000000 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: visible !important;
+            width: 100% !important;
+            height: auto !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }}
+
+        .preview-modal-overlay {{
+            position: static !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: visible !important;
+            width: 100% !important;
+            height: auto !important;
+            display: block !important;
+        }}
+
+        .preview-sheet-wrapper {{
+            padding: 0 !important;
+            margin: 0 !important;
+            width: 100% !important;
+            display: block !important;
+        }}
+
+        .preview-paper-card {{
+            box-shadow: none !important;
+            border: none !important;
+            max-height: none !important;
+            overflow: visible !important;
+            width: 100% !important;
+            max-width: 8.5in !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+        }}
+
+        .doc-paper-fallback {{
+            box-shadow: none !important;
+            border: none !important;
+            padding: 16mm 20mm 16mm 20mm !important;
+            margin: 0 auto !important;
+            width: 100% !important;
+            max-width: 8.5in !important;
+            min-height: auto !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+
+        .doc-bidders-table,
+        .doc-committee-section,
+        .doc-sig-row,
+        .doc-award-clause,
+        .doc-ac-footer {{
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+    }}
+
 </style>
 """
 st.markdown(css_rules, unsafe_allow_html=True)
@@ -2460,87 +2545,86 @@ def build_html_document_fallback(ctx: dict, logo_b64: str) -> str:
     purpose = ctx.get("purpose", "")
     opened_date = ctx.get("opened_date", "")
 
-    seal_tag = f'<img src="data:image/png;base64,{logo_b64}" class="doc-header-seal" alt="Seal" />' if logo_b64 else ''
+    seal_tag = f'<img src="data:image/png;base64,{logo_b64}" class="doc-header-seal" alt="Seal" style="position:absolute;left:4px;top:-2px;width:82px;height:82px;object-fit:contain;" />' if logo_b64 else ''
 
-    html = f"""<div class="doc-paper-fallback" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-header-wrap" style="font-family:'Times New Roman',Times,serif !important;">
+    html = f"""<div class="doc-paper-fallback" style="font-family:'Times New Roman',Times,Georgia,serif !important; color:#000000 !important; width:100% !important; max-width:820px !important; margin:0 auto !important; box-sizing:border-box !important; position:relative !important;">
+<div class="doc-header-wrap" style="position:relative !important; min-height:85px !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
 {seal_tag}
-<div class="doc-header-titles" style="font-family:'Times New Roman',Times,serif !important;">
-<div style="font-family:'Times New Roman',Times,serif !important;">Republic of the Philippines</div>
-<div style="font-family:'Times New Roman',Times,serif !important;">Province of Cavite</div>
-<div class="doc-mun-title" style="font-family:'Times New Roman',Times,serif !important;">MUNICIPALITY OF MARAGONDON</div>
+<div class="doc-header-titles" style="text-align:center !important; font-size:14px !important; line-height:1.35 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div style="font-family:'Times New Roman',Times,Georgia,serif !important;">Republic of the Philippines</div>
+<div style="font-family:'Times New Roman',Times,Georgia,serif !important;">Province of Cavite</div>
+<div class="doc-mun-title" style="font-size:14.5px !important; font-weight:700 !important; letter-spacing:0.3px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">MUNICIPALITY OF MARAGONDON</div>
 </div>
 </div>
-<div class="doc-main-title" style="font-family:'Times New Roman',Times,serif !important;">ABSTRACT OF CANVASS</div>
-<div class="doc-purpose-text" style="font-family:'Times New Roman',Times,serif !important;">FOR: PAYMENT FOR THE {purpose}</div>
-<div class="doc-opened-date" style="font-family:'Times New Roman',Times,serif !important;">
-<div style="font-family:'Times New Roman',Times,serif !important;">Opened at the Office of the Municipal</div>
-<div style="font-family:'Times New Roman',Times,serif !important;">Mayor on {opened_date}</div>
+<div class="doc-main-title" style="text-align:center !important; font-size:14.5px !important; font-weight:700 !important; letter-spacing:0.8px !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">ABSTRACT OF CANVASS</div>
+<div class="doc-purpose-text" style="font-size:13.5px !important; line-height:1.45 !important; text-align:justify !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">FOR: PAYMENT FOR THE {purpose}</div>
+<div class="doc-opened-date" style="text-align:right !important; font-size:13.5px !important; line-height:1.4 !important; margin-bottom:24px !important; margin-right:10px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div style="font-family:'Times New Roman',Times,Georgia,serif !important;">Opened at the Office of the Municipal</div>
+<div style="font-family:'Times New Roman',Times,Georgia,serif !important;">Mayor on {opened_date}</div>
 </div>
-<table class="doc-bidders-table" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-collapse:collapse !important;">
+<table class="doc-bidders-table" style="width:100% !important; border-collapse:collapse !important; border:none !important; margin-bottom:28px !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
 <thead>
-<tr style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">
-<th class="th-bidders" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">NAME OF BIDDERS</th>
-<th class="th-amount" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">AMOUNT OF BID</th>
+<tr style="border:none !important; border-bottom:none !important;">
+<th class="th-bidders" style="text-align:left !important; font-weight:700 !important; font-size:14px !important; padding:0 0 10px 0 !important; width:66% !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">NAME OF BIDDERS</th>
+<th class="th-amount" style="text-align:right !important; font-weight:700 !important; font-size:14px !important; padding:0 14px 10px 0 !important; width:34% !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">AMOUNT OF BID</th>
 </tr>
 </thead>
 <tbody>
-<tr style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">
-<td class="td-bidders" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">
-<div class="bidder-item-name" style="font-family:'Times New Roman',Times,serif !important;">1. {b1_name}</div>
-<div class="bidder-item-loc" style="font-family:'Times New Roman',Times,serif !important;">{b1_loc}</div>
+<tr style="border:none !important; border-bottom:none !important;">
+<td class="td-bidders" style="padding:7px 0 !important; vertical-align:top !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="bidder-item-name" style="font-weight:700 !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">1. {b1_name}</div>
+<div class="bidder-item-loc" style="padding-left:20px !important; font-size:13px !important; color:#111111 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b1_loc}</div>
 </td>
-<td class="td-amount" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">{b1_amt}</td>
+<td class="td-amount" style="padding:7px 14px 7px 0 !important; text-align:right !important; vertical-align:top !important; font-weight:700 !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b1_amt}</td>
 </tr>
-<tr style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">
-<td class="td-bidders" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">
-<div class="bidder-item-name" style="font-family:'Times New Roman',Times,serif !important;">2. {b2_name}</div>
-<div class="bidder-item-loc" style="font-family:'Times New Roman',Times,serif !important;">{b2_loc}</div>
+<tr style="border:none !important; border-bottom:none !important;">
+<td class="td-bidders" style="padding:7px 0 !important; vertical-align:top !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="bidder-item-name" style="font-weight:700 !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">2. {b2_name}</div>
+<div class="bidder-item-loc" style="padding-left:20px !important; font-size:13px !important; color:#111111 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b2_loc}</div>
 </td>
-<td class="td-amount" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">{b2_amt}</td>
+<td class="td-amount" style="padding:7px 14px 7px 0 !important; text-align:right !important; vertical-align:top !important; font-weight:700 !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b2_amt}</td>
 </tr>
-<tr style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">
-<td class="td-bidders" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">
-<div class="bidder-item-name" style="font-family:'Times New Roman',Times,serif !important;">3. {b3_name}</div>
-<div class="bidder-item-loc" style="font-family:'Times New Roman',Times,serif !important;">{b3_loc}</div>
+<tr style="border:none !important; border-bottom:none !important;">
+<td class="td-bidders" style="padding:7px 0 !important; vertical-align:top !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="bidder-item-name" style="font-weight:700 !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">3. {b3_name}</div>
+<div class="bidder-item-loc" style="padding-left:20px !important; font-size:13px !important; color:#111111 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b3_loc}</div>
 </td>
-<td class="td-amount" style="font-family:'Times New Roman',Times,serif !important; border:none !important; border-bottom:none !important;">{b3_amt}</td>
+<td class="td-amount" style="padding:7px 14px 7px 0 !important; text-align:right !important; vertical-align:top !important; font-weight:700 !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b3_amt}</td>
 </tr>
 </tbody>
 </table>
-<div class="doc-committee-section" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-committee-heading" style="font-family:'Times New Roman',Times,serif !important;">COMMITTEE ON AWARDS</div>
-<div class="doc-sig-center" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-sig-name" style="font-family:'Times New Roman',Times,serif !important;">ENGR. ALDWIN JESTER A. ANCAYAN</div>
-<div class="doc-sig-role" style="font-family:'Times New Roman',Times,serif !important;">BAC CHAIRMAN/MUN. ENGINEER</div>
+<div class="doc-committee-section" style="margin-top:18px !important; margin-bottom:28px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-committee-heading" style="text-align:center !important; font-size:14px !important; font-weight:700 !important; letter-spacing:0.5px !important; margin-bottom:22px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">COMMITTEE ON AWARDS</div>
+<div class="doc-sig-center" style="text-align:center !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-sig-name" style="font-size:13.5px !important; font-weight:700 !important; letter-spacing:0.2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">ENGR. ALDWIN JESTER A. ANCAYAN</div>
+<div class="doc-sig-role" style="font-size:12px !important; color:#222222 !important; margin-top:2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">BAC CHAIRMAN/MUN. ENGINEER</div>
 </div>
-<div class="doc-sig-center" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-sig-name" style="font-family:'Times New Roman',Times,serif !important;">CHERRYL I. ESQUILLO</div>
-<div class="doc-sig-role" style="font-family:'Times New Roman',Times,serif !important;">BAC VICE-CHAIRMAN/MUN. BUDGET OFFICER</div>
+<div class="doc-sig-center" style="text-align:center !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-sig-name" style="font-size:13.5px !important; font-weight:700 !important; letter-spacing:0.2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">CHERRYL I. ESQUILLO</div>
+<div class="doc-sig-role" style="font-size:12px !important; color:#222222 !important; margin-top:2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">BAC VICE-CHAIRMAN/MUN. BUDGET OFFICER</div>
 </div>
-<div class="doc-sig-row" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-sig-col" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-sig-name" style="font-family:'Times New Roman',Times,serif !important;">REGINO S. REYES</div>
-<div class="doc-sig-role" style="font-family:'Times New Roman',Times,serif !important;">BAC MEMBER/MUN. AGRICULTURIST</div>
+<div class="doc-sig-row" style="display:flex !important; display:-webkit-flex !important; justify-content:space-between !important; -webkit-justify-content:space-between !important; align-items:flex-start !important; width:100% !important; box-sizing:border-box !important; margin-bottom:20px !important; padding:0 10px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-sig-col" style="text-align:center !important; width:46% !important; box-sizing:border-box !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-sig-name" style="font-size:13.5px !important; font-weight:700 !important; letter-spacing:0.2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">REGINO S. REYES</div>
+<div class="doc-sig-role" style="font-size:12px !important; color:#222222 !important; margin-top:2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">BAC MEMBER/MUN. AGRICULTURIST</div>
 </div>
-<div class="doc-sig-col" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-sig-name" style="font-family:'Times New Roman',Times,serif !important;">GERARDO Z. RIELO JR.</div>
-<div class="doc-sig-role" style="font-family:'Times New Roman',Times,serif !important;">BAC MEMBER/MDRRMO</div>
-</div>
-</div>
-<div class="doc-sig-center" style="font-family:'Times New Roman',Times,serif !important;">
-<div class="doc-sig-name" style="font-family:'Times New Roman',Times,serif !important;">ENGR. ENP. PERCIVAL M. MALIMBAN</div>
-<div class="doc-sig-role" style="font-family:'Times New Roman',Times,serif !important;">BAC MEMBER/MUN. PLANNING &amp; DEV’T COORDINATOR</div>
+<div class="doc-sig-col" style="text-align:center !important; width:46% !important; box-sizing:border-box !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-sig-name" style="font-size:13.5px !important; font-weight:700 !important; letter-spacing:0.2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">GERARDO Z. RIELO JR.</div>
+<div class="doc-sig-role" style="font-size:12px !important; color:#222222 !important; margin-top:2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">BAC MEMBER/MDRRMO</div>
 </div>
 </div>
-<div class="doc-award-clause" style="font-family:'Times New Roman',Times,serif !important;">
+<div class="doc-sig-center" style="text-align:center !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-sig-name" style="font-size:13.5px !important; font-weight:700 !important; letter-spacing:0.2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">ENGR. ENP. PERCIVAL M. MALIMBAN</div>
+<div class="doc-sig-role" style="font-size:12px !important; color:#222222 !important; margin-top:2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">BAC MEMBER/MUN. PLANNING &amp; DEV’T COORDINATOR</div>
+</div>
+</div>
+<div class="doc-award-clause" style="font-size:13.5px !important; line-height:1.45 !important; text-align:justify !important; margin-bottom:22px !important; padding:0 2px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
 Awarded to the lowest bidder <strong>{winner_name}</strong>, {winner_loc} same being reasonable and most advantageous to the government.
 </div>
-<div class="doc-ac-footer" style="font-family:'Times New Roman',Times,serif !important;">
+<div class="doc-ac-footer" style="font-size:13.5px !important; font-weight:500 !important; margin-top:12px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
 {ac_number}
 </div>
 </div>"""
-    return "".join(l.strip() for l in html.splitlines() if l.strip())
     return "".join(l.strip() for l in html.splitlines() if l.strip())
 
 def render_pdf_to_preview_png(pdf_bytes: bytes) -> bytes:
@@ -2910,6 +2994,171 @@ def clear_all_history():
         except Exception as e:
             print("Google Sheets clear failed:", repr(e))
 
+def export_history_json() -> str:
+    """Export all current history records as a formatted JSON string."""
+    records = read_all_history()
+    export_data = []
+    for r in records:
+        entry = {}
+        for k, v in r.items():
+            if isinstance(v, (datetime.date, datetime.datetime)):
+                entry[k] = v.isoformat()
+            elif k != "doc_bytes":
+                entry[k] = v
+        export_data.append(entry)
+    return json.dumps(export_data, indent=2, ensure_ascii=False)
+
+def restore_history_from_content(content_str: str) -> tuple:
+    """Parse backup content (JSON array or canvass_history.txt format) and restore records into the active database.
+    Returns (imported_count, skipped_count).
+    """
+    content_str = content_str.strip()
+    if not content_str:
+        return 0, 0
+        
+    records_to_import = []
+    # 1. Try pure JSON array
+    if content_str.startswith("[") and content_str.endswith("]"):
+        try:
+            data = json.loads(content_str)
+            if isinstance(data, list):
+                records_to_import = data
+        except Exception:
+            records_to_import = []
+            
+    # 2. Try text block format (canvass_history.txt)
+    if not records_to_import:
+        blocks = re.split(r'\n={10,}\n', content_str)
+        for raw_b in blocks:
+            raw_b = raw_b.strip()
+            if not raw_b or "Abstract Number:" not in raw_b:
+                continue
+            entry = {}
+            json_m = re.search(r"Data JSON:\s*(\{.*\})", raw_b)
+            if json_m:
+                try:
+                    entry = json.loads(json_m.group(1))
+                except Exception:
+                    entry = {}
+            for line in raw_b.splitlines():
+                line = line.strip()
+                if line.startswith("Record ID:") and "record_id" not in entry:
+                    entry["record_id"] = line.split(":", 1)[1].strip()
+                elif line.startswith("Abstract Number:") and "ac_number" not in entry:
+                    entry["ac_number"] = line.split(":", 1)[1].strip()
+                elif line.startswith("RFQ Closing Date:") and "rfq_closing_date" not in entry:
+                    entry["rfq_closing_date"] = line.split(":", 1)[1].strip()
+                elif line.startswith("Bidder 1:") and "winning_bidder" not in entry:
+                    entry["winning_bidder"] = line.split(":", 1)[1].strip()
+                elif line.startswith("Amount:") and "winning_amount" not in entry:
+                    entry["winning_amount"] = line.split(":", 1)[1].strip()
+                elif line.startswith("Purpose:") and "purpose_desc" not in entry:
+                    entry["purpose_desc"] = line.split(":", 1)[1].strip()
+                elif line.startswith("Timestamp:") and "time_str" not in entry:
+                    entry["time_str"] = line.split(":", 1)[1].strip()
+            if entry.get("ac_number") or entry.get("record_id"):
+                records_to_import.append(entry)
+                
+    if not records_to_import:
+        return 0, 0
+        
+    current_records = read_all_history()
+    existing_ids = {str(r.get("record_id", "")) for r in current_records if r.get("record_id")}
+    existing_ac = {str(r.get("ac_number", "")) for r in current_records if r.get("ac_number")}
+    
+    imported = 0
+    skipped = 0
+    for rec in reversed(records_to_import):
+        rid = str(rec.get("record_id", "")).strip()
+        ac = str(rec.get("ac_number", "")).strip()
+        if (rid and rid in existing_ids) or (ac and ac in existing_ac):
+            skipped += 1
+            continue
+        write_single_entry(rec)
+        if rid:
+            existing_ids.add(rid)
+        if ac:
+            existing_ac.add(ac)
+        imported += 1
+        
+    return imported, skipped
+
+def sync_local_history_to_gsheets() -> tuple:
+    """Sync records from local canvass_history.txt into Google Sheets if connected.
+    Returns (synced_count, skipped_count).
+    """
+    conn = get_gsheets_connection()
+    if conn is None:
+        return 0, 0
+    local_records = read_all_history_from_txt()
+    if not local_records:
+        return 0, 0
+        
+    try:
+        curr_df = conn.read(ttl=0)
+    except Exception:
+        curr_df = pd.DataFrame(columns=HISTORY_COLUMNS)
+        
+    cloud_ids = set()
+    if curr_df is not None and not curr_df.empty and "record_id" in curr_df.columns:
+        cloud_ids = set(curr_df["record_id"].dropna().astype(str).tolist())
+        
+    synced = 0
+    skipped = 0
+    new_rows = []
+    for entry in reversed(local_records):
+        rid = str(entry.get("record_id", "")).strip()
+        if rid and rid in cloud_ids:
+            skipped += 1
+            continue
+            
+        payload_dict = {}
+        for k, v in entry.items():
+            if isinstance(v, (datetime.date, datetime.datetime)):
+                payload_dict[k] = v.isoformat()
+            elif k != "doc_bytes":
+                payload_dict[k] = v
+        payload_json = json.dumps(payload_dict, ensure_ascii=False)
+        
+        row_dict = {
+            "record_id": entry.get("record_id", ""),
+            "ac_number": entry.get("ac_number", ""),
+            "ac_code": entry.get("ac_code", ""),
+            "ac_month": entry.get("ac_month", ""),
+            "ac_year": entry.get("ac_year", ""),
+            "rfq_closing_date": str(entry.get("rfq_closing_date", "")),
+            "opened_date": entry.get("opened_date", ""),
+            "winning_bidder": entry.get("winning_bidder", ""),
+            "winning_location": entry.get("winning_location", ""),
+            "winning_amount": entry.get("winning_amount", ""),
+            "purpose_desc": entry.get("purpose_desc", ""),
+            "include_lgu_suffix": bool(entry.get("include_lgu_suffix", True)),
+            "purpose": entry.get("purpose", ""),
+            "b1_name": entry.get("b1_name", ""),
+            "b1_loc": entry.get("b1_loc", ""),
+            "b1_amt": entry.get("b1_amt", ""),
+            "b2_name": entry.get("b2_name", ""),
+            "b2_loc": entry.get("b2_loc", ""),
+            "b2_amt": entry.get("b2_amt", ""),
+            "b3_name": entry.get("b3_name", ""),
+            "b3_loc": entry.get("b3_loc", ""),
+            "b3_amt": entry.get("b3_amt", ""),
+            "time_str": entry.get("time_str", ""),
+            "data_json": payload_json
+        }
+        new_rows.append(row_dict)
+        if rid:
+            cloud_ids.add(rid)
+        synced += 1
+        
+    if new_rows:
+        if curr_df is None or curr_df.empty:
+            curr_df = pd.DataFrame(columns=HISTORY_COLUMNS)
+        updated_df = pd.concat([curr_df, pd.DataFrame(new_rows)], ignore_index=True)
+        conn.update(data=updated_df)
+        
+    return synced, skipped
+
 # Always load the persistent history (Google Sheets if available, else canvass_history.txt)
 st.session_state.abstract_history = read_all_history()
 
@@ -3087,6 +3336,51 @@ with st.sidebar:
             st.toast("History refreshed from database.")
             st.rerun()
             
+    with st.expander("Backup & Restore"):
+        st.markdown("<div style='font-size: 11px; color: #94a3b8; margin-bottom: 8px;'>Export database backup or restore records from a JSON or TXT backup file.</div>", unsafe_allow_html=True)
+        backup_json_str = export_history_json()
+        backup_filename = f"canvass_history_backup_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        st.download_button(
+            label="Download Backup (.json)",
+            data=backup_json_str,
+            file_name=backup_filename,
+            mime="application/json",
+            use_container_width=True,
+            help="Download a portable JSON backup of all abstract records"
+        )
+        
+        uploaded_backup = st.file_uploader(
+            "Upload Backup File",
+            type=["json", "txt"],
+            key="history_backup_uploader",
+            help="Upload a previously exported JSON backup or canvass_history.txt to restore records"
+        )
+        if uploaded_backup is not None:
+            if st.button("Restore / Merge Records", type="primary", use_container_width=True, key="btn_run_restore"):
+                try:
+                    file_text = uploaded_backup.getvalue().decode("utf-8", errors="replace")
+                    imported, skipped = restore_history_from_content(file_text)
+                    st.session_state.abstract_history = read_all_history()
+                    st.session_state.history_page = 1
+                    if imported > 0:
+                        st.success(f"Restored {imported} record(s)! ({skipped} duplicate(s) skipped)")
+                    else:
+                        st.info(f"No new records added ({skipped} duplicate(s) already existed).")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Failed to restore records: {e}")
+                    
+        if is_gs:
+            local_count = len(read_all_history_from_txt())
+            cloud_count = len(st.session_state.abstract_history)
+            if local_count > cloud_count:
+                st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
+                if st.button(f"Sync Local ({local_count}) to Cloud", use_container_width=True, help="Push local records into Google Sheets"):
+                    synced, skipped = sync_local_history_to_gsheets()
+                    st.session_state.abstract_history = read_all_history()
+                    st.success(f"Synced {synced} record(s) to Google Sheets!")
+                    st.rerun()
+
     st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
     
     history_items = st.session_state.abstract_history
@@ -3981,12 +4275,13 @@ if st.session_state.generated_doc_bytes is not None:
                     printFrame = pDoc.createElement('iframe');
                     printFrame.id = 'app-direct-print-frame';
                     printFrame.style.position = 'fixed';
-                    printFrame.style.top = '-10000px';
-                    printFrame.style.left = '-10000px';
-                    printFrame.style.width = '1000px';
-                    printFrame.style.height = '1400px';
+                    printFrame.style.left = '-9999px';
+                    printFrame.style.top = '-9999px';
+                    printFrame.style.width = '8.5in';
+                    printFrame.style.height = '14in';
                     printFrame.style.border = '0';
-                    printFrame.style.visibility = 'hidden';
+                    printFrame.style.opacity = '0';
+                    printFrame.style.pointerEvents = 'none';
                     pDoc.body.appendChild(printFrame);
 
                     function showPromptOnParent() {{
@@ -4017,38 +4312,234 @@ if st.session_state.generated_doc_bytes is not None:
                     const frameDoc = printFrame.contentWindow.document;
                     frameDoc.open();
                     frameDoc.write(`<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Abstract of Canvass</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title></title>
     <style>
         @page {{
-            size: portrait;
-            margin: 10mm 12mm 10mm 12mm;
+            size: legal portrait;
+            margin: 0;
+        }}
+        *, *::before, *::after {{
+            box-sizing: border-box !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }}
+        html, body {{
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            font-family: 'Times New Roman', Times, Georgia, serif !important;
+            font-size: 14px !important;
+            line-height: 1.35 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            width: 100% !important;
+            height: auto !important;
+        }}
+        .doc-paper-fallback {{
+            background: #ffffff !important;
+            color: #000000 !important;
+            font-family: 'Times New Roman', Times, Georgia, serif !important;
+            width: 100% !important;
+            max-width: 8.5in !important;
+            margin: 0 auto !important;
+            padding: 16mm 20mm 16mm 20mm !important;
+            box-shadow: none !important;
+            border: none !important;
+            line-height: 1.35 !important;
+            font-size: 14px !important;
+            position: relative !important;
+            box-sizing: border-box !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+        .doc-paper-fallback,
+        .doc-paper-fallback * {{
+            color: #000000 !important;
+            font-family: 'Times New Roman', Times, Georgia, serif !important;
+        }}
+        .doc-header-wrap {{
+            position: relative !important;
+            min-height: 85px !important;
+            margin-bottom: 20px !important;
+        }}
+        .doc-header-seal {{
+            position: absolute !important;
+            left: 4px !important;
+            top: -2px !important;
+            width: 82px !important;
+            height: 82px !important;
+            object-fit: contain !important;
+        }}
+        .doc-header-titles {{
+            text-align: center !important;
+            font-size: 14px !important;
+            line-height: 1.35 !important;
+        }}
+        .doc-mun-title {{
+            font-size: 14.5px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.3px !important;
+        }}
+        .doc-main-title {{
+            text-align: center !important;
+            font-size: 14.5px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.8px !important;
+            margin-bottom: 20px !important;
+        }}
+        .doc-purpose-text {{
+            font-size: 13.5px !important;
+            line-height: 1.45 !important;
+            text-align: justify !important;
+            margin-bottom: 20px !important;
+        }}
+        .doc-opened-date {{
+            text-align: right !important;
+            font-size: 13.5px !important;
+            line-height: 1.4 !important;
+            margin-bottom: 24px !important;
+            margin-right: 10px !important;
+        }}
+        .doc-bidders-table {{
+            width: 100% !important;
+            border-collapse: collapse !important;
+            border: none !important;
+            margin-bottom: 28px !important;
+            font-size: 13.5px !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+        .doc-bidders-table,
+        .doc-bidders-table tr,
+        .doc-bidders-table th,
+        .doc-bidders-table td {{
+            border: none !important;
+            border-top: none !important;
+            border-bottom: none !important;
+            border-left: none !important;
+            border-right: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+        }}
+        .th-bidders {{
+            text-align: left !important;
+            font-weight: 700 !important;
+            font-size: 14px !important;
+            padding: 0 0 10px 0 !important;
+            width: 66% !important;
+        }}
+        .th-amount {{
+            text-align: right !important;
+            font-weight: 700 !important;
+            font-size: 14px !important;
+            padding: 0 14px 10px 0 !important;
+            width: 34% !important;
+        }}
+        .td-bidders {{
+            padding: 7px 0 !important;
+            vertical-align: top !important;
+        }}
+        .bidder-item-name {{
+            font-weight: 700 !important;
+            font-size: 13.5px !important;
+        }}
+        .bidder-item-loc {{
+            padding-left: 20px !important;
+            font-size: 13px !important;
+            color: #111111 !important;
+        }}
+        .td-amount {{
+            padding: 7px 14px 7px 0 !important;
+            text-align: right !important;
+            vertical-align: top !important;
+            font-weight: 700 !important;
+            font-size: 13.5px !important;
+        }}
+        .doc-committee-section {{
+            margin-top: 18px !important;
+            margin-bottom: 28px !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+        .doc-committee-heading {{
+            text-align: center !important;
+            font-size: 14px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.5px !important;
+            margin-bottom: 22px !important;
+        }}
+        .doc-sig-center {{
+            text-align: center !important;
+            margin-bottom: 20px !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+        .doc-sig-name {{
+            font-size: 13.5px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.2px !important;
+        }}
+        .doc-sig-role {{
+            font-size: 12px !important;
+            color: #222222 !important;
+            margin-top: 2px !important;
+        }}
+        .doc-sig-row {{
+            display: flex !important;
+            display: -webkit-flex !important;
+            justify-content: space-between !important;
+            -webkit-justify-content: space-between !important;
+            align-items: flex-start !important;
+            width: 100% !important;
+            margin-bottom: 20px !important;
+            padding: 0 10px !important;
+            box-sizing: border-box !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+        .doc-sig-col {{
+            text-align: center !important;
+            width: 46% !important;
+            box-sizing: border-box !important;
+        }}
+        .doc-award-clause {{
+            font-size: 13.5px !important;
+            line-height: 1.45 !important;
+            text-align: justify !important;
+            margin-bottom: 22px !important;
+            padding: 0 2px !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+        .doc-ac-footer {{
+            font-size: 13.5px !important;
+            font-weight: 500 !important;
+            margin-top: 12px !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
         }}
         @media print {{
             html, body {{
-                margin: 0 !important;
-                padding: 0 !important;
                 background: #ffffff !important;
                 color: #000000 !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
+                margin: 0 !important;
+                padding: 0 !important;
             }}
             .doc-paper-fallback {{
                 box-shadow: none !important;
                 border: none !important;
-                padding: 0 !important;
+                padding: 16mm 20mm 16mm 20mm !important;
+                margin: 0 auto !important;
                 width: 100% !important;
-                max-width: 100% !important;
+                max-width: 8.5in !important;
+                min-height: auto !important;
             }}
-        }}
-        html, body {{
-            margin: 0;
-            padding: 0;
-            background: #ffffff;
-            color: #000000;
-            font-family: 'Times New Roman', Times, serif;
         }}
     </style>
 </head>
@@ -4058,7 +4549,7 @@ if st.session_state.generated_doc_bytes is not None:
 </html>`);
                     frameDoc.close();
 
-                    setTimeout(function() {{
+                    function executePrint() {{
                         try {{
                             printFrame.contentWindow.focus();
                             printFrame.contentWindow.print();
@@ -4070,14 +4561,18 @@ if st.session_state.generated_doc_bytes is not None:
                                     pWinPopup.document.write(frameDoc.documentElement.outerHTML);
                                     pWinPopup.document.close();
                                     pWinPopup.focus();
-                                    pWinPopup.print();
+                                    setTimeout(function() {{
+                                        pWinPopup.print();
+                                    }}, 250);
                                 }}
                             }} catch(popErr) {{
                                 console.error('All print triggers failed:', popErr);
                             }}
                         }}
                         setTimeout(showPromptOnParent, 1200);
-                    }}, 250);
+                    }}
+
+                    setTimeout(executePrint, 350);
                 }} catch(err) {{
                     console.error('runDirectPrint error:', err);
                 }}
