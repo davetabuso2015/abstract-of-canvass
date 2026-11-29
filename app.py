@@ -9,6 +9,9 @@ import datetime
 import calendar
 import time
 import json
+import sys
+import tempfile
+import subprocess
 from PIL import Image
 from docxtpl import DocxTemplate
 import docx
@@ -317,7 +320,7 @@ css_rules = f"""
     /* Center container smoothly with magnetic pull */
     .block-container {{
         padding-top: 1.2rem !important;
-        padding-bottom: 2rem !important;
+        padding-bottom: 6rem !important;
         padding-left: 1.5rem !important;
         padding-right: 1.5rem !important;
         max-width: 1080px !important;
@@ -2373,6 +2376,30 @@ css_rules = f"""
             background: #ffffff !important;
         }}
 
+        .doc-official-rendered-wrap {{
+            box-shadow: none !important;
+            border: none !important;
+            width: 100% !important;
+            max-width: 8.5in !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            line-height: 0 !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+
+        .doc-official-rendered-img {{
+            width: 100% !important;
+            max-width: 8.5in !important;
+            height: auto !important;
+            display: block !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }}
+
         .doc-paper-fallback {{
             box-shadow: none !important;
             border: none !important;
@@ -2409,8 +2436,7 @@ def render_generation_progress_card(pct: int, status_text: str, subtitle: str, c
     steps_data = [
         ("1. Data Check", 1),
         ("2. Word .docx", 2),
-        ("3. PDF Engine", 3),
-        ("4. 1:1 Preview", 4)
+        ("3. Ready", 3)
     ]
     
     badges_html = []
@@ -2523,7 +2549,7 @@ def clean_purpose_description(text: str) -> str:
     return cleaned.strip(" ,.-")
 
 def generate_pdf_from_docx_bytes(docx_bytes: bytes) -> bytes:
-    """PDF conversion bypassed for maximum generation speed. System uses 1:1 official HTML document preview and direct printing."""
+    """PDF conversion bypassed for ultra-fast performance. System compiles authentic Word .docx directly."""
     return b""
 
 def build_html_document_fallback(ctx: dict, logo_b64: str) -> str:
@@ -2627,8 +2653,8 @@ Awarded to the lowest bidder <strong>{winner_name}</strong>, {winner_loc} same b
 </div>"""
     return "".join(l.strip() for l in html.splitlines() if l.strip())
 
-def render_pdf_to_preview_png(pdf_bytes: bytes) -> bytes:
-    """Render the first page of PDF bytes to a crisp, high-DPI PNG image."""
+def render_pdf_to_preview_png(pdf_bytes: bytes, dpi: int = 300) -> bytes:
+    """Render the first page of PDF bytes to a crisp, high-DPI PNG image matching the Word template 1:1."""
     if not pdf_bytes:
         return b""
     try:
@@ -2640,7 +2666,7 @@ def render_pdf_to_preview_png(pdf_bytes: bytes) -> bytes:
             doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
         if len(doc) > 0:
             page = doc[0]
-            pix = page.get_pixmap(dpi=150)
+            pix = page.get_pixmap(dpi=dpi)
             return pix.tobytes("png")
     except Exception as e:
         print("render_pdf_to_preview_png error:", repr(e))
@@ -2885,12 +2911,13 @@ def get_gsheets_connection():
         pass
     return None
 
-def read_all_history() -> list:
-    """Read history from Google Sheets if configured, otherwise fallback to canvass_history.txt."""
+def read_all_history(force_refresh: bool = False) -> list:
+    """Read history from Google Sheets if configured (cached with 120s TTL), otherwise fallback to canvass_history.txt."""
     conn = get_gsheets_connection()
     if conn is not None:
         try:
-            df = conn.read(ttl=0)
+            read_ttl = 0 if force_refresh else "120s"
+            df = conn.read(ttl=read_ttl)
             if df is not None and not df.empty:
                 records = []
                 for _, row in df.iterrows():
@@ -2917,8 +2944,18 @@ def read_all_history() -> list:
     return read_all_history_from_txt()
 
 def write_single_entry(entry: dict):
-    """Write entry to Google Sheets (if configured) AND local canvass_history.txt."""
+    """Write entry to local canvass_history.txt AND Google Sheets (if configured).
+    Also updates in-memory session state immediately for zero-lag UI responsiveness.
+    """
     write_single_entry_to_txt(entry)
+    
+    # Instant in-memory update for zero latency
+    if "abstract_history" in st.session_state and st.session_state.abstract_history is not None:
+        rec_id = entry.get("record_id")
+        existing_ids = {e.get("record_id") for e in st.session_state.abstract_history}
+        if rec_id not in existing_ids:
+            st.session_state.abstract_history.insert(0, entry)
+            
     conn = get_gsheets_connection()
     if conn is not None:
         try:
@@ -2958,7 +2995,7 @@ def write_single_entry(entry: dict):
             }
             
             try:
-                curr_df = conn.read(ttl=0)
+                curr_df = conn.read(ttl="120s")
             except Exception:
                 curr_df = pd.DataFrame(columns=HISTORY_COLUMNS)
                 
@@ -2973,6 +3010,13 @@ def write_single_entry(entry: dict):
 def delete_entry(record_id: str):
     """Delete entry from Google Sheets (if configured) AND local canvass_history.txt."""
     delete_entry_from_txt(record_id)
+    
+    # Instant in-memory removal
+    if "abstract_history" in st.session_state and st.session_state.abstract_history:
+        st.session_state.abstract_history = [
+            e for e in st.session_state.abstract_history if str(e.get("record_id")) != str(record_id)
+        ]
+        
     conn = get_gsheets_connection()
     if conn is not None:
         try:
@@ -2986,6 +3030,7 @@ def delete_entry(record_id: str):
 def clear_all_history():
     """Clear all entries from Google Sheets (if configured) AND local canvass_history.txt."""
     clear_all_history_txt()
+    st.session_state.abstract_history = []
     conn = get_gsheets_connection()
     if conn is not None:
         try:
@@ -2996,7 +3041,7 @@ def clear_all_history():
 
 def export_history_json() -> str:
     """Export all current history records as a formatted JSON string."""
-    records = read_all_history()
+    records = st.session_state.get("abstract_history") or read_all_history()
     export_data = []
     for r in records:
         entry = {}
@@ -3159,8 +3204,9 @@ def sync_local_history_to_gsheets() -> tuple:
         
     return synced, skipped
 
-# Always load the persistent history (Google Sheets if available, else canvass_history.txt)
-st.session_state.abstract_history = read_all_history()
+# History disabled per user preference
+if "abstract_history" not in st.session_state:
+    st.session_state.abstract_history = []
 
 def load_sample_data():
     st.session_state["rfq_closing_date"] = datetime.date(2026, 10, 26)
@@ -3291,243 +3337,69 @@ def auto_arrange_bidders(b1_tuple, b2_tuple, b3_tuple):
     st.toast("Bidders auto-arranged from lowest (winner) to highest.")
 
 # -----------------------------------------------------------------------------
-# Sidebar: Persistent Database History & Compact Action Controls
+# Sidebar: Procurement Suite Specifications & Workflow Guide
 # -----------------------------------------------------------------------------
-@st.dialog("Clear Database Confirmation")
-def clear_db_pin_dialog():
-    st.markdown("""
-    <div style="font-size: 13.5px; color: #f1f5f9; margin-bottom: 14px; line-height: 1.5;">
-        This action will permanently delete all records from database history.<br><br>
-        Please enter the <strong>4-digit Master PIN Code</strong> to proceed:
-    </div>
-    """, unsafe_allow_html=True)
-    pin = st.text_input("Master PIN", type="password", max_chars=4, placeholder="••••", key="master_pin_modal_input")
-    col1, col2 = st.columns([1, 1])
-    with col1:
-        if st.button("Confirm Clear", type="primary", use_container_width=True):
-            if pin.strip() == "2025":
-                clear_all_history()
-                st.session_state.abstract_history = []
-                st.session_state.history_expanded_ids = set()
-                st.toast("Database history cleared successfully.")
-                st.rerun()
-            else:
-                st.error("Incorrect Master PIN Code. Access denied.")
-    with col2:
-        if st.button("Cancel", use_container_width=True):
-            st.rerun()
-
-if "history_expanded_ids" not in st.session_state:
-    st.session_state.history_expanded_ids = set()
 
 with st.sidebar:
-    is_gs = get_gsheets_connection() is not None
-    badge_html = """<span style="background: rgba(16, 185, 129, 0.2); color: #34d399; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 9999px; border: 1px solid rgba(52, 211, 153, 0.4); margin-left: 6px;">🟢 Cloud Sync</span>""" if is_gs else """<span style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 9999px; border: 1px solid rgba(148, 163, 184, 0.3); margin-left: 6px;">⚪ Local DB</span>"""
-    
-    st.markdown(f"<div class='sidebar-heading' style='display: flex; align-items: center; justify-content: space-between;'><span>Abstract History</span>{badge_html}</div>", unsafe_allow_html=True)
-    
-    col_h_clear, col_h_ref = st.columns([1, 1])
-    with col_h_clear:
-        if st.button("Clear DB", key="btn_clear_db", use_container_width=True, help="Clear all records from database (Requires Master PIN)"):
-            clear_db_pin_dialog()
-    with col_h_ref:
-        if st.button("Refresh", key="btn_ref_db", use_container_width=True, help="Reload records from database"):
-            st.session_state.abstract_history = read_all_history()
-            st.toast("History refreshed from database.")
-            st.rerun()
-            
-    with st.expander("Backup & Restore"):
-        st.markdown("<div style='font-size: 11px; color: #94a3b8; margin-bottom: 8px;'>Export database backup or restore records from a JSON or TXT backup file.</div>", unsafe_allow_html=True)
-        backup_json_str = export_history_json()
-        backup_filename = f"canvass_history_backup_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-        st.download_button(
-            label="Download Backup (.json)",
-            data=backup_json_str,
-            file_name=backup_filename,
-            mime="application/json",
-            use_container_width=True,
-            help="Download a portable JSON backup of all abstract records"
-        )
-        
-        uploaded_backup = st.file_uploader(
-            "Upload Backup File",
-            type=["json", "txt"],
-            key="history_backup_uploader",
-            help="Upload a previously exported JSON backup or canvass_history.txt to restore records"
-        )
-        if uploaded_backup is not None:
-            if st.button("Restore / Merge Records", type="primary", use_container_width=True, key="btn_run_restore"):
-                try:
-                    file_text = uploaded_backup.getvalue().decode("utf-8", errors="replace")
-                    imported, skipped = restore_history_from_content(file_text)
-                    st.session_state.abstract_history = read_all_history()
-                    st.session_state.history_page = 1
-                    if imported > 0:
-                        st.success(f"Restored {imported} record(s)! ({skipped} duplicate(s) skipped)")
-                    else:
-                        st.info(f"No new records added ({skipped} duplicate(s) already existed).")
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"Failed to restore records: {e}")
-                    
-        if is_gs:
-            local_count = len(read_all_history_from_txt())
-            cloud_count = len(st.session_state.abstract_history)
-            if local_count > cloud_count:
-                st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
-                if st.button(f"Sync Local ({local_count}) to Cloud", use_container_width=True, help="Push local records into Google Sheets"):
-                    synced, skipped = sync_local_history_to_gsheets()
-                    st.session_state.abstract_history = read_all_history()
-                    st.success(f"Synced {synced} record(s) to Google Sheets!")
-                    st.rerun()
+    # 1. Municipal BAC Branding Header
+    st.markdown(f"""
+    <div style="text-align: center; padding: 10px 4px 16px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 14px;">
+        <img src="data:image/png;base64,{thumb_b64}" style="width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 4px 14px rgba(0,0,0,0.45); margin-bottom: 8px; border: 2px solid rgba(56, 189, 248, 0.4);" alt="Maragondon Seal">
+        <div style="font-size: 13px; font-weight: 800; color: #f8fafc; letter-spacing: 0.6px; line-height: 1.25;">MUNICIPALITY OF MARAGONDON</div>
+        <div style="font-size: 11px; font-weight: 600; color: #38bdf8; margin-top: 3px; letter-spacing: 0.3px;">Bids and Awards Committee</div>
+        <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Procurement Management Suite</div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
+    # 2. BAC Quick Workflow Guide
+    st.markdown("""
+    <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+        <div style="font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <span>📋</span> Workflow Guide
+        </div>
+        <div style="font-size: 11px; color: #cbd5e1; line-height: 1.65;">
+            <div style="margin-bottom: 6px;"><strong style="color: #f1f5f9;">1. General Info</strong><br><span style="color: #94a3b8;">Set RFQ closing date, abstract code, and procurement purpose.</span></div>
+            <div style="margin-bottom: 6px;"><strong style="color: #f1f5f9;">2. Bidders & Quotations</strong><br><span style="color: #94a3b8;">Fill 3 competing suppliers, locations, and quotation amounts.</span></div>
+            <div style="margin-bottom: 6px;"><strong style="color: #f1f5f9;">3. Auto-Arrange</strong><br><span style="color: #94a3b8;">Click Auto-Arrange to sort lowest to highest (Bidder 1 = winner).</span></div>
+            <div><strong style="color: #f1f5f9;">4. Generate & Download</strong><br><span style="color: #94a3b8;">Click Generate Document for instant Word (.docx) export.</span></div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
     
-    history_items = st.session_state.abstract_history
-    if not history_items:
-        st.caption("No abstracts recorded yet in database.")
-    else:
-        PAGE_SIZE = 5
-        total_records = len(history_items)
-        total_pages = max(1, (total_records + PAGE_SIZE - 1) // PAGE_SIZE)
-        
-        if "history_page" not in st.session_state:
-            st.session_state.history_page = 1
-        if st.session_state.history_page > total_pages:
-            st.session_state.history_page = total_pages
-        if st.session_state.history_page < 1:
-            st.session_state.history_page = 1
-            
-        current_page = st.session_state.history_page
-        start_idx = (current_page - 1) * PAGE_SIZE
-        end_idx = min(start_idx + PAGE_SIZE, total_records)
-        page_records = history_items[start_idx:end_idx]
-        
-        col_cap, col_pg_info = st.columns([1.2, 1.0])
-        with col_cap:
-            st.caption(f"{total_records} record(s) in DB")
-        with col_pg_info:
-            st.caption(f"Page {current_page} of {total_pages}")
-            
-        for idx_offset, item in enumerate(page_records):
-            idx = start_idx + idx_offset
-            rec_id = item.get("record_id", f"REC_{idx}")
-            ac_num = item.get("ac_number", "—")
-            winner = item.get("winning_bidder") or item.get("b1_name") or "—"
-            raw_amt = item.get("winning_amount") or item.get("b1_amt") or ""
-            clean_amt = re.sub(r"[^\d.,]", "", str(raw_amt)).strip()
-            amount_display = f"₱ {clean_amt}" if clean_amt else "—"
-            time_tag = item.get("time_str", "")
-            
-            is_open = rec_id in st.session_state.history_expanded_ids
-            expanded_cls = " is-expanded" if is_open else ""
-            
-            # Card header (Always visible & fully clickable): Abstract Number, Date/Time, Bidder 1, Amount
-            st.markdown(f"""
-            <div class="history-item{expanded_cls}" id="card_{rec_id}" data-card-id="{rec_id}">
-                <div class="history-top-row">
-                    <div class="history-ac">{ac_num}</div>
-                    <div class="history-date-badge">{time_tag}</div>
-                </div>
-                <div class="history-winner"><strong>Bidder 1:</strong> {winner}</div>
-                <div class="history-meta">
-                    <span class="history-amount">{amount_display}</span>
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-            
-            # Hidden toggle button triggered by clicking the history card directly
-            st.markdown("<div class='history-hidden-toggle'>", unsafe_allow_html=True)
-            if st.button("tog", key=f"hist_tog_{rec_id}_{idx}"):
-                if is_open:
-                    st.session_state.history_expanded_ids.discard(rec_id)
-                else:
-                    st.session_state.history_expanded_ids.add(rec_id)
-                st.rerun()
-            st.markdown("</div>", unsafe_allow_html=True)
-            
-            # Extra Information & Action Controls: ONLY shown when user clicks the card to expand
-            if is_open:
-                rfq_date_disp = item.get("rfq_closing_date", "")
-                if isinstance(rfq_date_disp, datetime.date):
-                    rfq_date_disp = rfq_date_disp.strftime("%b %d, %Y")
-                purpose_disp = item.get("purpose_desc") or item.get("purpose") or "—"
-                b1_loc_disp = item.get("b1_loc") or item.get("winning_location") or "—"
-                
-                b2_name = item.get("b2_name", "")
-                b2_html = f"<div class='history-extra-info-row'><strong>Bidder 2:</strong> {b2_name} | {item.get('b2_loc', '')} | {item.get('b2_amt', '')}</div>" if b2_name else ""
-                
-                b3_name = item.get("b3_name", "")
-                b3_html = f"<div class='history-extra-info-row'><strong>Bidder 3:</strong> {b3_name} | {item.get('b3_loc', '')} | {item.get('b3_amt', '')}</div>" if b3_name else ""
-                
-                st.markdown(f"""
-                <div class="history-extra-info">
-                    <div class="history-extra-info-row"><strong>Purpose:</strong> {purpose_disp}</div>
-                    <div class="history-extra-info-row"><strong>Bidder 1 Location:</strong> {b1_loc_disp}</div>
-                    {b2_html}
-                    {b3_html}
-                    <div class="history-extra-info-row"><strong>RFQ Closing Date:</strong> {rfq_date_disp}</div>
-                </div>
-                """, unsafe_allow_html=True)
-                
-                h_c1, h_c2 = st.columns([1, 1])
-                with h_c1:
-                    if st.button("Load", key=f"hist_load_{rec_id}_{idx}", use_container_width=True, help="Load this canvass into the form"):
-                        load_history_entry(item)
-                        st.rerun()
-                with h_c2:
-                    if st.button("Delete", key=f"hist_del_{rec_id}_{idx}", use_container_width=True, help="Delete this record from database"):
-                        delete_entry(rec_id)
-                        st.session_state.abstract_history = read_all_history()
-                        st.session_state.history_expanded_ids.discard(rec_id)
-                        st.toast(f"Deleted {ac_num} from database.")
-                        st.rerun()
+    # 3. Document Specifications
+    st.markdown("""
+    <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
+        <div style="font-size: 11px; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+            <span>⚖️</span> Document Specifications
+        </div>
+        <div style="font-size: 11px; color: #cbd5e1; line-height: 1.7;">
+            <div>• <strong>Form:</strong> Abstract of Canvass</div>
+            <div>• <strong>Standard:</strong> Republic Act 9184 (BAC)</div>
+            <div>• <strong>Page Size:</strong> US Legal (8.5" × 14.0")</div>
+            <div>• <strong>Template:</strong> abstract_template.docx</div>
+            <div>• <strong>Format:</strong> Word Document (.docx)</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-        # Pagination controls: 5 by 5 histories
-        if total_pages > 1:
-            st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
-            pg_col1, pg_col2, pg_col3 = st.columns([1.1, 1.4, 1.1])
-            with pg_col1:
-                if st.button("◀ Prev", key="btn_pg_prev", disabled=(current_page <= 1), use_container_width=True):
-                    st.session_state.history_page = max(1, current_page - 1)
-                    st.rerun()
-            with pg_col2:
-                st.markdown(
-                    f"<div style='text-align: center; font-size: 11px; font-weight: 600; color: #94a3b8; line-height: 28px;'>Page {current_page} / {total_pages}</div>",
-                    unsafe_allow_html=True
-                )
-            with pg_col3:
-                if st.button("Next ▶", key="btn_pg_next", disabled=(current_page >= total_pages), use_container_width=True):
-                    st.session_state.history_page = min(total_pages, current_page + 1)
-                    st.rerun()
+    # 4. Quick Form Actions
+    st.markdown("<div style='font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;'>Quick Form Actions</div>", unsafe_allow_html=True)
+    sb_c1, sb_c2 = st.columns(2)
+    with sb_c1:
+        st.button("Load Sample", key="sb_btn_sample", use_container_width=True, on_click=load_sample_data, help="Load sample data into all fields")
+    with sb_c2:
+        st.button("Clear Form", key="sb_btn_clear", use_container_width=True, on_click=clear_form_data, help="Clear form fields back to empty state")
+
+    # 5. Developer & Municipality Credits
+    st.markdown("""
+    <div style="margin-top: 24px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); text-align: center;">
+        <div style="font-size: 11px; font-weight: 600; color: #38bdf8;">Abstract of Canvass Suite</div>
+        <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Made by: Dave Tabuso - OJT of Granby Colleges</div>
+        <div style="font-size: 9px; color: #64748b; margin-top: 3px;">Municipality of Maragondon, Cavite</div>
+    </div>
+    """, unsafe_allow_html=True)
                         
-    components.html("""
-    <script>
-    (function() {
-        try {
-            const pDoc = window.parent.document;
-            if (!pDoc) return;
-            if (!pDoc.getElementById('hist-card-delegation-js')) {
-                const s = pDoc.createElement('script');
-                s.id = 'hist-card-delegation-js';
-                s.textContent = `
-                document.addEventListener('click', function(e) {
-                    const card = e.target.closest('.stSidebar .history-item[data-card-id]');
-                    if (!card) return;
-                    if (e.target && (e.target.tagName === 'BUTTON' || e.target.closest('button'))) return;
-                    const cardId = card.getAttribute('data-card-id') || (card.id || '').replace('card_', '');
-                    if (!cardId) return;
-                    const btn = document.querySelector('.stSidebar [class*="st-key-hist_tog_' + cardId + '"] button') ||
-                                document.querySelector('[class*="st-key-hist_tog_' + cardId + '"] button');
-                    if (btn) btn.click();
-                }, true);
-                `;
-                pDoc.head.appendChild(s);
-            }
-        } catch(e) {}
-    })();
-    </script>
-    """, height=1)
+
 
 # -----------------------------------------------------------------------------
 # Main Header Bar with Logo and Blue-Green Gradient
@@ -3541,7 +3413,7 @@ st.markdown(f"""
     </div>
     <div>
         <div class="app-header-title">ABSTRACT OF CANVASS GENERATOR</div>
-        <div class="app-header-credit">Made by: Dave Tabuso - OJT of Granby Colleges and Science and Technology</div>
+        <div class="app-header-credit">Made by: Dave Tabuso - OJT of Granby Colleges</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -3977,7 +3849,7 @@ with st.container():
 # -----------------------------------------------------------------------------
 # Document Generation Button
 # -----------------------------------------------------------------------------
-st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
 generate_clicked = st.button("Generate Document", type="primary", use_container_width=True)
 progress_placeholder = st.empty()
 
@@ -4039,7 +3911,7 @@ if generate_clicked:
                 "ac_number": ac_number_input.strip(),
             }
             
-            # Step 2: Compiling Word Template & 1:1 Preview (Ultra-fast)
+            # Step 2: Compiling Word Template (65%)
             progress_placeholder.markdown(
                 render_generation_progress_card(
                     pct=65,
@@ -4060,49 +3932,22 @@ if generate_clicked:
             st.session_state.generated_doc_bytes = doc_bytes
             st.session_state.generated_context = context
             st.session_state.generated_ac_number = ac_number_input.strip()
-            st.session_state.generated_pdf_bytes = b""
+            st.session_state.generated_pdf_bytes = None
+            st.session_state.generated_preview_png_bytes = None
             
-            # Step 3: Finished & Ready
+            # Step 3: Finished & Ready (100%)
             progress_placeholder.markdown(
                 render_generation_progress_card(
                     pct=100,
                     status_text="Finished! Official Document Ready.",
-                    subtitle="Abstract of Canvass successfully compiled and ready for preview & print",
+                    subtitle="Abstract of Canvass successfully compiled and ready for download",
                     current_step=3,
                     finished=True
                 ),
                 unsafe_allow_html=True
             )
             
-            now_str = datetime.datetime.now().strftime("%b %d, %I:%M %p")
-            history_entry = {
-                "record_id": f"REC_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_{clean_ac_code}",
-                "ac_number": ac_number_input.strip(),
-                "ac_code": clean_ac_code,
-                "ac_month": clean_ac_month,
-                "ac_year": clean_ac_year,
-                "rfq_closing_date": rfq_date_input.strftime("%B %d, %Y") if isinstance(rfq_date_input, datetime.date) else str(rfq_date_input),
-                "opened_date": formatted_opened_date,
-                "winning_bidder": winning_name.strip(),
-                "winning_location": winning_loc.strip(),
-                "winning_amount": winning_amt,
-                "purpose_desc": raw_purpose_input.strip().upper(),
-                "include_lgu_suffix": include_lgu_suffix,
-                "purpose": final_purpose.upper(),
-                "b1_name": b1_name.strip().upper(),
-                "b1_loc": b1_loc.strip(),
-                "b1_amt": b1_amt_formatted.strip() if b1_amt_formatted else "",
-                "b2_name": b2_name.strip().upper(),
-                "b2_loc": b2_loc.strip(),
-                "b2_amt": b2_amt_formatted.strip() if b2_amt_formatted else "",
-                "b3_name": b3_name.strip().upper(),
-                "b3_loc": b3_loc.strip(),
-                "b3_amt": b3_amt_formatted.strip() if b3_amt_formatted else "",
-                "time_str": now_str
-            }
-            write_single_entry(history_entry)
-            st.session_state.abstract_history = read_all_history()
-            st.session_state.history_page = 1
+            time.sleep(0.08)
             progress_placeholder.empty()
             st.rerun()
             
@@ -4111,7 +3956,7 @@ if generate_clicked:
             st.error(f"Failed to generate document: {str(e)}")
 
 # -----------------------------------------------------------------------------
-# Section 4: Pre-Generated PDF Document Preview & Direct Print
+# Section 4: Document Preview & Word Document Download
 # -----------------------------------------------------------------------------
 if st.session_state.generated_doc_bytes is not None:
     st.markdown("<hr style='margin: 18px 0 12px 0;'>", unsafe_allow_html=True)
@@ -4123,17 +3968,11 @@ if st.session_state.generated_doc_bytes is not None:
     doc_bytes = st.session_state.generated_doc_bytes
     doc_b64 = base64.b64encode(doc_bytes).decode("utf-8") if doc_bytes else ""
     
-    pdf_bytes = b""
-    pdf_b64 = ""
-    
     ac_num_display = ctx.get("ac_number", "AC-0001B-10-26")
     
-    # 1:1 Crisp, official document HTML preview matching Word template exactly
-    # 100% immune to Chrome/Edge live server iframe PDF blocking
+    # Clean HTML paper document preview
     doc_seal_b64 = seal_b64 or logo_b64
     paper_card_inner = build_html_document_fallback(ctx, doc_seal_b64)
-    print_html_content = paper_card_inner
-    print_b64 = base64.b64encode(print_html_content.encode("utf-8")).decode("utf-8")
     
     # -------------------------------------------------------------------------
     # 1. Fullscreen Preview Overlay Modal (Hovers over Main Page)
@@ -4149,7 +3988,6 @@ if st.session_state.generated_doc_bytes is not None:
 </div>
 <div class="preview-actions-group">
 <a id="overlay-dl-btn" href="data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,{doc_b64}" download="{download_filename}" class="btn-overlay-dl">Download Word Document (.docx)</a>
-<button type="button" id="overlay-print-btn" class="btn-overlay-print">Print Document</button>
 <button type="button" id="overlay-close-btn" class="btn-overlay-close">✕ Close</button>
 </div>
 </div>
@@ -4163,7 +4001,7 @@ if st.session_state.generated_doc_bytes is not None:
 <div class="prompt-dialog-box">
 <img src="data:image/png;base64,{thumb_b64}" class="prompt-seal-logo" alt="Maragondon Seal" />
 <div class="prompt-title">Generate Another Abstract of Canvass?</div>
-<div class="prompt-desc">Your document action was initiated. Would you like to create another canvass now, or stay on this document?</div>
+<div class="prompt-desc">Your Word document is ready. Would you like to create another canvass now, or stay on this document?</div>
 <div class="prompt-btn-group">
 <button type="button" id="prompt-btn-confirm" class="prompt-btn-primary">Yes, Generate Another</button>
 <button type="button" id="prompt-btn-cancel" class="prompt-btn-secondary">No, Stay on Current Document</button>
@@ -4175,11 +4013,11 @@ if st.session_state.generated_doc_bytes is not None:
     # -------------------------------------------------------------------------
     # 2. Main Page In-Place Action Bar & Controls
     # -------------------------------------------------------------------------
-    exp_col1, exp_col2, exp_col3 = st.columns([4.6, 3.0, 2.4])
+    exp_col1, exp_col2 = st.columns([5.5, 4.5])
     with exp_col1:
         st.markdown("<div class='panel-title' style='margin: 0;'>Official Document Preview</div>", unsafe_allow_html=True)
         st.markdown(
-            """<button type="button" id="btn-reopen-preview" class="btn-reopen-preview">Open Document Preview Overlay</button>""",
+            """<button type="button" id="btn-reopen-preview" class="btn-reopen-preview">Open Fullscreen Preview</button>""",
             unsafe_allow_html=True
         )
     with exp_col2:
@@ -4191,62 +4029,6 @@ if st.session_state.generated_doc_bytes is not None:
             type="primary",
             use_container_width=True
         )
-    with exp_col3:
-        components.html(f"""
-        <style>
-        * {{
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }}
-        .print-btn {{
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            height: 38px;
-            background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
-            color: #ffffff !important;
-            font-family: Arial, Helvetica, sans-serif !important;
-            font-weight: 700 !important;
-            font-size: 14px !important;
-            border: 1px solid rgba(52, 211, 153, 0.8) !important;
-            border-radius: 8px !important;
-            cursor: pointer !important;
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35) !important;
-            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
-            outline: none !important;
-            -webkit-appearance: none !important;
-            appearance: none !important;
-        }}
-        .print-btn:hover {{
-            background: linear-gradient(135deg, #0d9488 0%, #10b981 50%, #34d399 100%) !important;
-            border: 1px solid #6ee7b7 !important;
-            border-radius: 8px !important;
-            outline: none !important;
-            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.55) !important;
-        }}
-        .print-btn:active {{
-            border-radius: 8px !important;
-            outline: none !important;
-            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4) !important;
-        }}
-        </style>
-        <button type="button" class="print-btn" onclick="triggerDirectPrint()">
-            Print Document
-        </button>
-        <script>
-        function triggerDirectPrint() {{
-            try {{
-                if (window.parent && window.parent.runDirectPrint) {{
-                    window.parent.runDirectPrint();
-                }}
-            }} catch(e) {{
-                console.error("Print call error:", e);
-            }}
-        }}
-        </script>
-        """, height=42)
         
     st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
@@ -4258,7 +4040,7 @@ if st.session_state.generated_doc_bytes is not None:
 </div>"""
     st.markdown(in_page_preview, unsafe_allow_html=True)
 
-    # Companion script to manage overlay dialog, print, and generate-another prompts
+    # Companion script to manage overlay dialog and generate-another prompts
     components.html(f"""
     <script>
     (function() {{
@@ -4266,317 +4048,6 @@ if st.session_state.generated_doc_bytes is not None:
             const pDoc = window.parent.document;
             const pWin = window.parent;
             if (!pDoc) return;
-
-            // Direct print helper attached to parent window
-            pWin.runDirectPrint = function() {{
-                try {{
-                    let printFrame = pDoc.getElementById('app-direct-print-frame');
-                    if (printFrame) printFrame.remove();
-                    printFrame = pDoc.createElement('iframe');
-                    printFrame.id = 'app-direct-print-frame';
-                    printFrame.style.position = 'fixed';
-                    printFrame.style.left = '-9999px';
-                    printFrame.style.top = '-9999px';
-                    printFrame.style.width = '8.5in';
-                    printFrame.style.height = '14in';
-                    printFrame.style.border = '0';
-                    printFrame.style.opacity = '0';
-                    printFrame.style.pointerEvents = 'none';
-                    pDoc.body.appendChild(printFrame);
-
-                    function showPromptOnParent() {{
-                        const m = pDoc.getElementById('another-prompt-modal');
-                        if (m) {{
-                            if (m.parentElement !== pDoc.body) pDoc.body.appendChild(m);
-                            m.classList.add('is-open');
-                        }}
-                        const ov = pDoc.getElementById('preview-modal-overlay');
-                        if (ov) ov.classList.add('prompt-active');
-                    }}
-
-                    function decodeB64Unicode(str) {{
-                        try {{
-                            return decodeURIComponent(atob(str).split('').map(function(c) {{
-                                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-                            }}).join(''));
-                        }} catch(e) {{
-                            try {{
-                                return atob(str);
-                            }} catch(e2) {{
-                                return '';
-                            }}
-                        }}
-                    }}
-                    const printDocHtml = decodeB64Unicode("{print_b64}");
-
-                    const frameDoc = printFrame.contentWindow.document;
-                    frameDoc.open();
-                    frameDoc.write(`<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title></title>
-    <style>
-        @page {{
-            size: legal portrait;
-            margin: 0;
-        }}
-        *, *::before, *::after {{
-            box-sizing: border-box !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }}
-        html, body {{
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-            color: #000000 !important;
-            font-family: 'Times New Roman', Times, Georgia, serif !important;
-            font-size: 14px !important;
-            line-height: 1.35 !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-            width: 100% !important;
-            height: auto !important;
-        }}
-        .doc-paper-fallback {{
-            background: #ffffff !important;
-            color: #000000 !important;
-            font-family: 'Times New Roman', Times, Georgia, serif !important;
-            width: 100% !important;
-            max-width: 8.5in !important;
-            margin: 0 auto !important;
-            padding: 16mm 20mm 16mm 20mm !important;
-            box-shadow: none !important;
-            border: none !important;
-            line-height: 1.35 !important;
-            font-size: 14px !important;
-            position: relative !important;
-            box-sizing: border-box !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-        }}
-        .doc-paper-fallback,
-        .doc-paper-fallback * {{
-            color: #000000 !important;
-            font-family: 'Times New Roman', Times, Georgia, serif !important;
-        }}
-        .doc-header-wrap {{
-            position: relative !important;
-            min-height: 85px !important;
-            margin-bottom: 20px !important;
-        }}
-        .doc-header-seal {{
-            position: absolute !important;
-            left: 4px !important;
-            top: -2px !important;
-            width: 82px !important;
-            height: 82px !important;
-            object-fit: contain !important;
-        }}
-        .doc-header-titles {{
-            text-align: center !important;
-            font-size: 14px !important;
-            line-height: 1.35 !important;
-        }}
-        .doc-mun-title {{
-            font-size: 14.5px !important;
-            font-weight: 700 !important;
-            letter-spacing: 0.3px !important;
-        }}
-        .doc-main-title {{
-            text-align: center !important;
-            font-size: 14.5px !important;
-            font-weight: 700 !important;
-            letter-spacing: 0.8px !important;
-            margin-bottom: 20px !important;
-        }}
-        .doc-purpose-text {{
-            font-size: 13.5px !important;
-            line-height: 1.45 !important;
-            text-align: justify !important;
-            margin-bottom: 20px !important;
-        }}
-        .doc-opened-date {{
-            text-align: right !important;
-            font-size: 13.5px !important;
-            line-height: 1.4 !important;
-            margin-bottom: 24px !important;
-            margin-right: 10px !important;
-        }}
-        .doc-bidders-table {{
-            width: 100% !important;
-            border-collapse: collapse !important;
-            border: none !important;
-            margin-bottom: 28px !important;
-            font-size: 13.5px !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-        }}
-        .doc-bidders-table,
-        .doc-bidders-table tr,
-        .doc-bidders-table th,
-        .doc-bidders-table td {{
-            border: none !important;
-            border-top: none !important;
-            border-bottom: none !important;
-            border-left: none !important;
-            border-right: none !important;
-            outline: none !important;
-            box-shadow: none !important;
-            background: transparent !important;
-        }}
-        .th-bidders {{
-            text-align: left !important;
-            font-weight: 700 !important;
-            font-size: 14px !important;
-            padding: 0 0 10px 0 !important;
-            width: 66% !important;
-        }}
-        .th-amount {{
-            text-align: right !important;
-            font-weight: 700 !important;
-            font-size: 14px !important;
-            padding: 0 14px 10px 0 !important;
-            width: 34% !important;
-        }}
-        .td-bidders {{
-            padding: 7px 0 !important;
-            vertical-align: top !important;
-        }}
-        .bidder-item-name {{
-            font-weight: 700 !important;
-            font-size: 13.5px !important;
-        }}
-        .bidder-item-loc {{
-            padding-left: 20px !important;
-            font-size: 13px !important;
-            color: #111111 !important;
-        }}
-        .td-amount {{
-            padding: 7px 14px 7px 0 !important;
-            text-align: right !important;
-            vertical-align: top !important;
-            font-weight: 700 !important;
-            font-size: 13.5px !important;
-        }}
-        .doc-committee-section {{
-            margin-top: 18px !important;
-            margin-bottom: 28px !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-        }}
-        .doc-committee-heading {{
-            text-align: center !important;
-            font-size: 14px !important;
-            font-weight: 700 !important;
-            letter-spacing: 0.5px !important;
-            margin-bottom: 22px !important;
-        }}
-        .doc-sig-center {{
-            text-align: center !important;
-            margin-bottom: 20px !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-        }}
-        .doc-sig-name {{
-            font-size: 13.5px !important;
-            font-weight: 700 !important;
-            letter-spacing: 0.2px !important;
-        }}
-        .doc-sig-role {{
-            font-size: 12px !important;
-            color: #222222 !important;
-            margin-top: 2px !important;
-        }}
-        .doc-sig-row {{
-            display: flex !important;
-            display: -webkit-flex !important;
-            justify-content: space-between !important;
-            -webkit-justify-content: space-between !important;
-            align-items: flex-start !important;
-            width: 100% !important;
-            margin-bottom: 20px !important;
-            padding: 0 10px !important;
-            box-sizing: border-box !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-        }}
-        .doc-sig-col {{
-            text-align: center !important;
-            width: 46% !important;
-            box-sizing: border-box !important;
-        }}
-        .doc-award-clause {{
-            font-size: 13.5px !important;
-            line-height: 1.45 !important;
-            text-align: justify !important;
-            margin-bottom: 22px !important;
-            padding: 0 2px !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-        }}
-        .doc-ac-footer {{
-            font-size: 13.5px !important;
-            font-weight: 500 !important;
-            margin-top: 12px !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-        }}
-        @media print {{
-            html, body {{
-                background: #ffffff !important;
-                color: #000000 !important;
-                margin: 0 !important;
-                padding: 0 !important;
-            }}
-            .doc-paper-fallback {{
-                box-shadow: none !important;
-                border: none !important;
-                padding: 16mm 20mm 16mm 20mm !important;
-                margin: 0 auto !important;
-                width: 100% !important;
-                max-width: 8.5in !important;
-                min-height: auto !important;
-            }}
-        }}
-    </style>
-</head>
-<body>
-    ${{printDocHtml}}
-</body>
-</html>`);
-                    frameDoc.close();
-
-                    function executePrint() {{
-                        try {{
-                            printFrame.contentWindow.focus();
-                            printFrame.contentWindow.print();
-                        }} catch(e) {{
-                            console.warn('Iframe print error, falling back to popup window:', e);
-                            try {{
-                                const pWinPopup = window.open('', '_blank', 'width=900,height=1100');
-                                if (pWinPopup) {{
-                                    pWinPopup.document.write(frameDoc.documentElement.outerHTML);
-                                    pWinPopup.document.close();
-                                    pWinPopup.focus();
-                                    setTimeout(function() {{
-                                        pWinPopup.print();
-                                    }}, 250);
-                                }}
-                            }} catch(popErr) {{
-                                console.error('All print triggers failed:', popErr);
-                            }}
-                        }}
-                        setTimeout(showPromptOnParent, 1200);
-                    }}
-
-                    setTimeout(executePrint, 350);
-                }} catch(err) {{
-                    console.error('runDirectPrint error:', err);
-                }}
-            }};
 
             // Ensure prompt modal is mounted directly under document.body so it is always 100% centered in viewport
             const modalEl = pDoc.getElementById('another-prompt-modal');
@@ -4629,16 +4100,7 @@ if st.session_state.generated_doc_bytes is not None:
                         return;
                     }}
 
-                    // 3. Print button in overlay
-                    const printBtn = e.target.closest('#overlay-print-btn') || e.target.closest('.btn-overlay-print');
-                    if (printBtn) {{
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (window.runDirectPrint) window.runDirectPrint();
-                        return;
-                    }}
-
-                    // 4. Download button in overlay
+                    // 3. Download button in overlay - triggers generate another prompt
                     const dlBtn = e.target.closest('#overlay-dl-btn');
                     if (dlBtn) {{
                         const m = document.getElementById('another-prompt-modal');
@@ -4650,7 +4112,7 @@ if st.session_state.generated_doc_bytes is not None:
                         if (ov) ov.classList.add('prompt-active');
                     }}
 
-                    // 5. Cancel button in "Generate Another?" modal
+                    // 4. Cancel button in "Generate Another?" modal
                     const cancelBtn = e.target.closest('#prompt-btn-cancel');
                     if (cancelBtn) {{
                         e.preventDefault();
@@ -4661,7 +4123,7 @@ if st.session_state.generated_doc_bytes is not None:
                         return;
                     }}
 
-                    // 6. Confirm button in "Generate Another?" modal
+                    // 5. Confirm button in "Generate Another?" modal
                     const confirmBtn = e.target.closest('#prompt-btn-confirm');
                     if (confirmBtn) {{
                         e.preventDefault();
@@ -4709,3 +4171,11 @@ if st.session_state.generated_doc_bytes is not None:
     }})();
     </script>
     """, height=1)
+else:
+    # Generous bottom breathing space when no document has been generated yet
+    st.markdown("""
+    <div style="height: 140px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 24px;">
+        <div style="height: 1px; width: 100%; background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.25), transparent); margin-bottom: 20px;"></div>
+        <div style="font-size: 12px; color: #64748b; letter-spacing: 0.3px; text-align: center;">Click <strong>Generate Document</strong> above to compile the official Abstract of Canvass (.docx)</div>
+    </div>
+    """, unsafe_allow_html=True)
