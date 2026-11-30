@@ -57,7 +57,7 @@ st.set_page_config(
     page_title="Abstract of Canvass Generator",
     page_icon=logo_img,
     layout="wide",
-    initial_sidebar_state="auto"
+    initial_sidebar_state="collapsed"
 )
 
 DEFAULT_SAMPLE_DATA = {
@@ -332,216 +332,29 @@ css_rules = f"""
         will-change: max-width, margin;
     }}
     
-    /* Green and Blue Gradient Sidebar: NO HORIZONTAL SCROLL */
+    /* Abstract of Canvass: Sidebar Completely Removed */
     section[data-testid="stSidebar"],
-    section[data-testid="stSidebar"] > div,
-    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
-    section[data-testid="stSidebar"] .block-container {{
-        overflow-x: hidden !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-    }}
-    
-    section[data-testid="stSidebar"] {{
-        background: linear-gradient(180deg, #0b2545 0%, #0d4251 45%, #064e3b 100%) !important;
-        border-right: 1px solid rgba(56, 189, 248, 0.25) !important;
-        z-index: 1000 !important;
-        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    margin 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    min-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    opacity 0.3s ease !important;
-        will-change: transform, width, margin;
-    }}
-    
-    /* Sidebar collapsed state: cleanly collapse with smooth slide transition */
-    section[data-testid="stSidebar"][data-collapsed="true"],
-    section[data-testid="stSidebar"][aria-expanded="false"] {{
-        width: 0px !important;
-        min-width: 0px !important;
-        max-width: 0px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: none !important;
-        overflow: hidden !important;
+    [data-testid="collapsedControl"],
+    button[data-testid="stExpandSidebarButton"] {{
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        visibility: hidden !important;
         pointer-events: none !important;
-        transform: translateX(-100%) !important;
-        opacity: 0 !important;
-        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    margin 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    min-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                    opacity 0.25s ease !important;
+        position: absolute !important;
+        left: -9999px !important;
     }}
     
-    [data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][data-collapsed="true"]) > div:not([data-testid="stSidebar"]),
-    [data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][data-collapsed="true"]) div:has(> [data-testid="stMain"]),
-    [data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][data-collapsed="true"]) [data-testid="stMain"],
-    [data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][data-collapsed="true"]) header[data-testid="stHeader"],
-    [data-testid="stAppViewContainer"]:has([data-testid="stExpandSidebarButton"][aria-expanded="false"]) > div:not([data-testid="stSidebar"]),
-    [data-testid="stAppViewContainer"]:has([data-testid="stExpandSidebarButton"][aria-expanded="false"]) div:has(> [data-testid="stMain"]),
-    [data-testid="stAppViewContainer"]:has([data-testid="stExpandSidebarButton"][aria-expanded="false"]) [data-testid="stMain"],
-    [data-testid="stAppViewContainer"]:has([data-testid="stExpandSidebarButton"][aria-expanded="false"]) header[data-testid="stHeader"] {{
+    div:has(> [data-testid="stMain"]),
+    [data-testid="stMain"],
+    header[data-testid="stHeader"] {{
         margin-left: 0 !important;
-        transform: none !important;
         left: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
-        transition: margin 0.45s cubic-bezier(0.16, 1, 0.3, 1), width 0.45s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }}
+    
 
-    [data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][data-collapsed="true"]) .block-container,
-    [data-testid="stAppViewContainer"]:has(section[data-testid="stSidebar"][data-collapsed="true"]) [data-testid="stMainBlockContainer"],
-    [data-testid="stAppViewContainer"]:has([data-testid="stExpandSidebarButton"][aria-expanded="false"]) .block-container,
-    [data-testid="stAppViewContainer"]:has([data-testid="stExpandSidebarButton"][aria-expanded="false"]) [data-testid="stMainBlockContainer"] {{
-        margin-left: auto !important;
-        margin-right: auto !important;
-    }}
-    section[data-testid="stSidebar"] * {{
-        color: #f8fafc !important;
-        box-sizing: border-box !important;
-    }}
-    section[data-testid="stSidebar"] .block-container {{
-        padding-top: 1.5rem !important;
-        padding-left: 0.85rem !important;
-        padding-right: 0.85rem !important;
-    }}
-    
-    .sidebar-heading {{
-        color: #6ee7b7 !important;
-        font-size: 13px !important;
-        font-weight: 700 !important;
-        text-transform: uppercase !important;
-        letter-spacing: 0.8px !important;
-        border-bottom: 1px solid rgba(110, 231, 183, 0.3) !important;
-        padding-bottom: 6px !important;
-        margin-bottom: 12px !important;
-    }}
-    
-    /* Interactive History Card Styling */
-    .history-item {{
-        background: rgba(15, 23, 42, 0.65) !important;
-        border: 1px solid rgba(56, 189, 248, 0.25) !important;
-        border-left: 3.5px solid #10b981 !important;
-        border-radius: 8px !important;
-        overflow: hidden !important;
-        background-clip: padding-box !important;
-        padding: 9px 11px !important;
-        margin-bottom: 4px !important;
-        box-sizing: border-box !important;
-        cursor: pointer !important;
-        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    }}
-    .history-item:hover {{
-        background: rgba(15, 23, 42, 0.92) !important;
-        border: 1px solid #38bdf8 !important;
-        border-left: 3.5px solid #38bdf8 !important;
-        border-radius: 8px !important;
-        overflow: hidden !important;
-        background-clip: padding-box !important;
-        transform: translateX(3px) !important;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 10px rgba(56, 189, 248, 0.2) !important;
-    }}
-    .history-item.is-expanded {{
-        border-left: 3.5px solid #38bdf8 !important;
-        border-bottom-left-radius: 0 !important;
-        border-bottom-right-radius: 0 !important;
-        margin-bottom: 0 !important;
-    }}
-    .history-item.is-expanded:hover {{
-        border-bottom-left-radius: 0 !important;
-        border-bottom-right-radius: 0 !important;
-        border-radius: 8px 8px 0 0 !important;
-    }}
-    .history-ac {{
-        font-size: 12.5px !important;
-        font-weight: 700 !important;
-        color: #38bdf8 !important;
-        margin-bottom: 2px !important;
-        word-break: break-all !important;
-    }}
-    .history-winner {{
-        font-size: 11.5px !important;
-        color: #f1f5f9 !important;
-        line-height: 1.35 !important;
-        margin-bottom: 2px !important;
-    }}
-    .history-meta {{
-        font-size: 10.5px !important;
-        color: #94a3b8 !important;
-        margin-top: 4px !important;
-        display: flex !important;
-        justify-content: space-between !important;
-        align-items: center !important;
-    }}
-    .history-amount {{
-        font-weight: 700 !important;
-        color: #34d399 !important;
-        font-size: 11.5px !important;
-    }}
-    .history-top-row {{
-        display: flex !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 6px !important;
-        margin-bottom: 3px !important;
-    }}
-    .history-date-badge {{
-        font-size: 9.5px !important;
-        color: #94a3b8 !important;
-        background: rgba(15, 23, 42, 0.6) !important;
-        padding: 1px 5px !important;
-        border-radius: 4px !important;
-        border: 1px solid rgba(100, 116, 139, 0.25) !important;
-        white-space: nowrap !important;
-    }}
-    .history-extra-info {{
-        background: rgba(10, 16, 32, 0.95) !important;
-        border: 1px solid rgba(56, 189, 248, 0.3) !important;
-        border-top: none !important;
-        border-left: 3.5px solid #38bdf8 !important;
-        border-radius: 0 0 8px 8px !important;
-        padding: 9px 11px 11px 11px !important;
-        margin-bottom: 6px !important;
-        font-size: 11px !important;
-        color: #cbd5e1 !important;
-        line-height: 1.4 !important;
-        overflow: hidden !important;
-        background-clip: padding-box !important;
-    }}
-    .history-extra-info-row {{
-        margin-bottom: 4px !important;
-        word-break: break-word !important;
-    }}
-    .history-extra-info-row strong {{
-        color: #7dd3fc !important;
-    }}
-    .history-hidden-toggle,
-    .stSidebar [class*="st-key-hist_tog_"] {{
-        position: absolute !important;
-        opacity: 0 !important;
-        pointer-events: none !important;
-        height: 0 !important;
-        width: 0 !important;
-        overflow: hidden !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }}
-    
-    /* Compact Sidebar Action Buttons */
-    .stSidebar [data-testid="stButton"] button {{
-        height: 28px !important;
-        min-height: 28px !important;
-        font-size: 11px !important;
-        font-weight: 700 !important;
-        padding: 2px 8px !important;
-        border-radius: 6px !important;
-        letter-spacing: 0.3px !important;
-        margin: 0 !important;
-        line-height: 1 !important;
-    }}
     
     /* 60fps Hardware-Accelerated Animations for Header & Logo */
     @keyframes headerGlow60fps {{
@@ -3336,68 +3149,7 @@ def auto_arrange_bidders(b1_tuple, b2_tuple, b3_tuple):
     st.session_state["b3_amt"] = sorted_list[2]["amt"]
     st.toast("Bidders auto-arranged from lowest (winner) to highest.")
 
-# -----------------------------------------------------------------------------
-# Sidebar: Procurement Suite Specifications & Workflow Guide
-# -----------------------------------------------------------------------------
 
-with st.sidebar:
-    # 1. Municipal BAC Branding Header
-    st.markdown(f"""
-    <div style="text-align: center; padding: 10px 4px 16px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 14px;">
-        <img src="data:image/png;base64,{thumb_b64}" style="width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 4px 14px rgba(0,0,0,0.45); margin-bottom: 8px; border: 2px solid rgba(56, 189, 248, 0.4);" alt="Maragondon Seal">
-        <div style="font-size: 13px; font-weight: 800; color: #f8fafc; letter-spacing: 0.6px; line-height: 1.25;">MUNICIPALITY OF MARAGONDON</div>
-        <div style="font-size: 11px; font-weight: 600; color: #38bdf8; margin-top: 3px; letter-spacing: 0.3px;">Bids and Awards Committee</div>
-        <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Procurement Management Suite</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    # 2. BAC Quick Workflow Guide
-    st.markdown("""
-    <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
-        <div style="font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-            <span>📋</span> Workflow Guide
-        </div>
-        <div style="font-size: 11px; color: #cbd5e1; line-height: 1.65;">
-            <div style="margin-bottom: 6px;"><strong style="color: #f1f5f9;">1. General Info</strong><br><span style="color: #94a3b8;">Set RFQ closing date, abstract code, and procurement purpose.</span></div>
-            <div style="margin-bottom: 6px;"><strong style="color: #f1f5f9;">2. Bidders & Quotations</strong><br><span style="color: #94a3b8;">Fill 3 competing suppliers, locations, and quotation amounts.</span></div>
-            <div style="margin-bottom: 6px;"><strong style="color: #f1f5f9;">3. Auto-Arrange</strong><br><span style="color: #94a3b8;">Click Auto-Arrange to sort lowest to highest (Bidder 1 = winner).</span></div>
-            <div><strong style="color: #f1f5f9;">4. Generate & Download</strong><br><span style="color: #94a3b8;">Click Generate Document for instant Word (.docx) export.</span></div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-    
-    # 3. Document Specifications
-    st.markdown("""
-    <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
-        <div style="font-size: 11px; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-            <span>⚖️</span> Document Specifications
-        </div>
-        <div style="font-size: 11px; color: #cbd5e1; line-height: 1.7;">
-            <div>• <strong>Form:</strong> Abstract of Canvass</div>
-            <div>• <strong>Standard:</strong> Republic Act 9184 (BAC)</div>
-            <div>• <strong>Page Size:</strong> US Legal (8.5" × 14.0")</div>
-            <div>• <strong>Template:</strong> abstract_template.docx</div>
-            <div>• <strong>Format:</strong> Word Document (.docx)</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    # 4. Quick Form Actions
-    st.markdown("<div style='font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;'>Quick Form Actions</div>", unsafe_allow_html=True)
-    sb_c1, sb_c2 = st.columns(2)
-    with sb_c1:
-        st.button("Load Sample", key="sb_btn_sample", use_container_width=True, on_click=load_sample_data, help="Load sample data into all fields")
-    with sb_c2:
-        st.button("Clear Form", key="sb_btn_clear", use_container_width=True, on_click=clear_form_data, help="Clear form fields back to empty state")
-
-    # 5. Developer & Municipality Credits
-    st.markdown("""
-    <div style="margin-top: 24px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); text-align: center;">
-        <div style="font-size: 11px; font-weight: 600; color: #38bdf8;">Abstract of Canvass Suite</div>
-        <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Made by: Dave Tabuso - OJT of Granby Colleges</div>
-        <div style="font-size: 9px; color: #64748b; margin-top: 3px;">Municipality of Maragondon, Cavite</div>
-    </div>
-    """, unsafe_allow_html=True)
                         
 
 
