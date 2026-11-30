@@ -250,20 +250,21 @@ css_rules = f"""
         direction: ltr !important;
     }}
 
-    /* Background Image: Dimmed & Blurred over full app */
+    /* Background Image: Dimmed & Blurred over full app with Smooth Parallax */
     .stApp {{
         background: linear-gradient(rgba(11, 19, 43, 0.75), rgba(11, 19, 43, 0.75)), 
                     url("data:image/jpeg;base64,{bg_b64}") no-repeat center center fixed !important;
         background-size: cover !important;
+        overflow-x: hidden !important;
     }}
     
     .stApp::before {{
         content: "";
         position: fixed;
-        top: -20px;
-        left: -20px;
-        width: calc(100vw + 40px);
-        height: calc(100vh + 40px);
+        top: -45px;
+        left: -45px;
+        width: calc(100vw + 90px);
+        height: calc(100vh + 90px);
         background-image: url("data:image/jpeg;base64,{bg_b64}");
         background-size: cover;
         background-position: center center;
@@ -272,6 +273,29 @@ css_rules = f"""
         -webkit-filter: blur(8px) brightness(0.38);
         z-index: 0;
         pointer-events: none;
+        will-change: transform;
+        transform: translate3d(calc(var(--parallax-x, 0) * -28px), calc(var(--parallax-y, 0) * -20px), 0) scale(1.06);
+        transition: transform 0.08s ease-out;
+    }}
+
+    /* Ambient Cursor Spotlight Glow */
+    .main-parallax-glow {{
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        pointer-events: none !important;
+        z-index: 0 !important;
+        background: radial-gradient(
+            800px circle at calc(50vw + var(--parallax-x, 0) * 280px) calc(50vh + var(--parallax-y, 0) * 200px),
+            rgba(56, 189, 248, 0.12) 0%,
+            rgba(16, 185, 129, 0.04) 40%,
+            transparent 70%
+        ) !important;
+        mix-blend-mode: screen !important;
+        opacity: 0.85 !important;
+        transition: opacity 0.3s ease;
     }}
     
     /* Layout: Magnetic Pull Effect to the Center on Sidebar Toggle */
@@ -317,7 +341,7 @@ css_rules = f"""
         transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }}
     
-    /* Center container smoothly with magnetic pull */
+    /* Center container smoothly with magnetic pull (Static Non-Moveable Content) */
     .block-container {{
         padding-top: 1.2rem !important;
         padding-bottom: 6rem !important;
@@ -326,10 +350,28 @@ css_rules = f"""
         max-width: 1080px !important;
         width: 100% !important;
         margin: 0 auto !important;
+        will-change: max-width, margin;
+        transform: none !important;
         transition: max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1), 
                     margin 0.4s cubic-bezier(0.16, 1, 0.3, 1), 
                     padding 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
-        will-change: max-width, margin;
+    }}
+
+    /* Strictly leave the overlay modal and page content completely untouched and non-moveable */
+    #preview-modal-overlay,
+    .preview-modal-overlay,
+    .preview-modal-overlay *,
+    #another-prompt-modal,
+    .prompt-modal-backdrop,
+    .prompt-dialog-box,
+    .gen-modal-overlay,
+    .preview-paper-card,
+    #paper-card-root,
+    .official-paper-sheet,
+    .doc-paper-fallback,
+    .block-container,
+    .app-header-bar {{
+        transform: none !important;
     }}
     
     /* Abstract of Canvass: Sidebar Completely Removed */
@@ -399,7 +441,7 @@ css_rules = f"""
         }}
     }}
 
-    /* Header Bar: Animated 60fps Blue-Green Ambient Gradient */
+    /* Header Bar: Animated 60fps Blue-Green Ambient Gradient (Static Non-Moveable Content) */
     .app-header-bar {{
         background: linear-gradient(135deg, #091e3a 0%, #0d4251 35%, #064e3b 70%, #091e3a 100%) !important;
         background-size: 250% 250% !important;
@@ -413,7 +455,7 @@ css_rules = f"""
         gap: 16px;
         border: 1px solid rgba(56, 189, 248, 0.35);
         will-change: background-position, box-shadow, border-color;
-        transform: translateZ(0);
+        transform: translateZ(0) !important;
     }}
     .app-header-logo-wrapper {{
         display: flex;
@@ -1413,7 +1455,7 @@ css_rules = f"""
     
     .doc-header-seal {{
         position: absolute !important;
-        left: 4px !important;
+        left: calc(2.5cm + 4px) !important;
         top: -4px !important;
         width: 84px !important;
         height: 84px !important;
@@ -1448,11 +1490,29 @@ css_rules = f"""
     }}
     
     .doc-opened-date {{
-        text-align: right !important;
-        font-size: 13.5px !important;
-        line-height: 1.4 !important;
+        display: flex !important;
+        justify-content: flex-end !important;
         margin-bottom: 26px !important;
         margin-right: 14px !important;
+        font-family: 'Times New Roman', Times, Georgia, serif !important;
+    }}
+
+    .doc-opened-inner {{
+        text-align: left !important;
+        font-size: 13.5px !important;
+        line-height: 1.4 !important;
+        display: inline-block !important;
+    }}
+
+    .doc-opened-line1 {{
+        white-space: nowrap !important;
+        font-family: 'Times New Roman', Times, Georgia, serif !important;
+    }}
+
+    .doc-opened-line2 {{
+        white-space: nowrap !important;
+        padding-left: 38px !important;
+        font-family: 'Times New Roman', Times, Georgia, serif !important;
     }}
     
     .doc-bidders-table,
@@ -1506,10 +1566,10 @@ css_rules = f"""
     }}
     
     .th-amount {{
-        text-align: right !important;
+        text-align: center !important;
         font-weight: 700 !important;
         font-size: 14px !important;
-        padding: 0 20px 10px 0 !important;
+        padding: 0 0 10px 0 !important;
         width: 34% !important;
     }}
     
@@ -1519,7 +1579,7 @@ css_rules = f"""
     }}
     
     .bidder-item-name {{
-        font-weight: 700 !important;
+        font-weight: normal !important;
         font-size: 13.5px !important;
     }}
     
@@ -1530,10 +1590,10 @@ css_rules = f"""
     }}
     
     .td-amount {{
-        padding: 7px 20px 7px 0 !important;
-        text-align: right !important;
+        padding: 7px 0 !important;
+        text-align: center !important;
         vertical-align: top !important;
-        font-weight: 700 !important;
+        font-weight: normal !important;
         font-size: 13.5px !important;
     }}
     
@@ -2294,39 +2354,12 @@ def render_generation_progress_card(pct: int, status_text: str, subtitle: str, c
 </div>"""
 
 def sync_rfq_date_from_ac():
-    """Update rfq_closing_date whenever user edits month or year in Abstract Number."""
-    month_val = str(st.session_state.get("ac_month", "")).strip()
-    year_val = str(st.session_state.get("ac_year", "")).strip()
-    curr_date = st.session_state.get("rfq_closing_date")
-    if not isinstance(curr_date, datetime.date):
-        curr_date = datetime.date(2026, 10, 26)
-    
-    try:
-        m = int(month_val) if month_val else curr_date.month
-        if not (1 <= m <= 12):
-            return
-            
-        if year_val:
-            y_int = int(year_val)
-            y = 2000 + y_int if y_int < 100 else y_int
-        else:
-            y = curr_date.year
-            
-        max_day = calendar.monthrange(y, m)[1]
-        day = min(curr_date.day, max_day)
-        
-        st.session_state["rfq_closing_date"] = datetime.date(y, m, day)
-        st.session_state["ac_month"] = f"{m:02d}"
-        st.session_state["ac_year"] = f"{y % 100:02d}"
-    except Exception:
-        pass
+    """No-op: Abstract Number and RFQ Closing Date are independent."""
+    pass
 
 def sync_ac_from_rfq_date():
-    """Update month and year in Abstract Number whenever user selects a date on the calendar."""
-    selected_date = st.session_state.get("rfq_closing_date")
-    if isinstance(selected_date, datetime.date):
-        st.session_state["ac_month"] = f"{selected_date.month:02d}"
-        st.session_state["ac_year"] = f"{selected_date.year % 100:02d}"
+    """No-op: Abstract Number and RFQ Closing Date are independent."""
+    pass
 
 def parse_bid_amount(val_str):
     """Extract numeric bid value from string."""
@@ -2365,6 +2398,43 @@ def generate_pdf_from_docx_bytes(docx_bytes: bytes) -> bytes:
     """PDF conversion bypassed for ultra-fast performance. System compiles authentic Word .docx directly."""
     return b""
 
+def load_sanitized_docx_template(template_path: str):
+    """Safely loads abstract_template.docx, auto-repairing malformed tags and preventing duplicate peso signs."""
+    try:
+        with open(template_path, "rb") as f:
+            raw_bytes = io.BytesIO(f.read())
+        doc = docx.Document(raw_bytes)
+        modified = False
+        for tbl in doc.tables:
+            for row in tbl.rows:
+                for cell in row.cells:
+                    for p in cell.paragraphs:
+                        text = p.text or ""
+                        # If cell contains ₱ with amount tags (e.g. '₱ {{var}}' or '{{₱ var}}'),
+                        # strip the ₱ from the template run because the context already provides '₱ 1,000.00'.
+                        if "{{" in text and "amount" in text and "₱" in text:
+                            fixed = re.sub(r"₱\s*\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\{\{\s*₱\s*([a-zA-Z0-9_]+)\s*\}\}", r"{{\1\2}}", text)
+                            if fixed != text and p.runs:
+                                p.runs[0].text = fixed
+                                for r in p.runs[1:]:
+                                    r.text = ""
+                                modified = True
+                        elif "{{" in text and "₱" in text:
+                            fixed = re.sub(r"\{\{\s*₱\s*([a-zA-Z0-9_]+)\s*\}\}", r"₱ {{\1}}", text)
+                            if fixed != text and p.runs:
+                                p.runs[0].text = fixed
+                                for r in p.runs[1:]:
+                                    r.text = ""
+                                modified = True
+        if modified:
+            out_stream = io.BytesIO()
+            doc.save(out_stream)
+            out_stream.seek(0)
+            return out_stream
+    except Exception:
+        pass
+    return template_path
+
 def build_html_document_fallback(ctx: dict, logo_b64: str) -> str:
     """Build a 1:1 crisp HTML paper document layout matching the official template exactly (pure Times New Roman)."""
     if not ctx:
@@ -2384,7 +2454,7 @@ def build_html_document_fallback(ctx: dict, logo_b64: str) -> str:
     purpose = ctx.get("purpose", "")
     opened_date = ctx.get("opened_date", "")
 
-    seal_tag = f'<img src="data:image/png;base64,{logo_b64}" class="doc-header-seal" alt="Seal" style="position:absolute;left:4px;top:-2px;width:82px;height:82px;object-fit:contain;" />' if logo_b64 else ''
+    seal_tag = f'<img src="data:image/png;base64,{logo_b64}" class="doc-header-seal" alt="Seal" style="position:absolute;left:calc(2.5cm + 4px);top:-2px;width:82px;height:82px;object-fit:contain;" />' if logo_b64 else ''
 
     html = f"""<div class="doc-paper-fallback" style="font-family:'Times New Roman',Times,Georgia,serif !important; color:#000000 !important; width:100% !important; max-width:820px !important; margin:0 auto !important; box-sizing:border-box !important; position:relative !important;">
 <div class="doc-header-wrap" style="position:relative !important; min-height:85px !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
@@ -2397,38 +2467,40 @@ def build_html_document_fallback(ctx: dict, logo_b64: str) -> str:
 </div>
 <div class="doc-main-title" style="text-align:center !important; font-size:14.5px !important; font-weight:700 !important; letter-spacing:0.8px !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">ABSTRACT OF CANVASS</div>
 <div class="doc-purpose-text" style="font-size:13.5px !important; line-height:1.45 !important; text-align:justify !important; margin-bottom:20px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">FOR: PAYMENT FOR THE {purpose}</div>
-<div class="doc-opened-date" style="text-align:right !important; font-size:13.5px !important; line-height:1.4 !important; margin-bottom:24px !important; margin-right:10px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
-<div style="font-family:'Times New Roman',Times,Georgia,serif !important;">Opened at the Office of the Municipal</div>
-<div style="font-family:'Times New Roman',Times,Georgia,serif !important;">Mayor on {opened_date}</div>
+<div class="doc-opened-date" style="display:flex !important; justify-content:flex-end !important; margin-bottom:24px !important; margin-right:10px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-opened-inner" style="text-align:left !important; font-size:13.5px !important; line-height:1.4 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
+<div class="doc-opened-line1" style="font-family:'Times New Roman',Times,Georgia,serif !important; white-space:nowrap !important;">Opened at the Office of the Municipal</div>
+<div class="doc-opened-line2" style="font-family:'Times New Roman',Times,Georgia,serif !important; white-space:nowrap !important; padding-left:38px !important;">Mayor on {opened_date}</div>
+</div>
 </div>
 <table class="doc-bidders-table" style="width:100% !important; border-collapse:collapse !important; border:none !important; margin-bottom:28px !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
 <thead>
 <tr style="border:none !important; border-bottom:none !important;">
 <th class="th-bidders" style="text-align:left !important; font-weight:700 !important; font-size:14px !important; padding:0 0 10px 0 !important; width:66% !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">NAME OF BIDDERS</th>
-<th class="th-amount" style="text-align:right !important; font-weight:700 !important; font-size:14px !important; padding:0 14px 10px 0 !important; width:34% !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">AMOUNT OF BID</th>
+<th class="th-amount" style="text-align:center !important; font-weight:700 !important; font-size:14px !important; padding:0 0 10px 0 !important; width:34% !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">AMOUNT OF BID</th>
 </tr>
 </thead>
 <tbody>
 <tr style="border:none !important; border-bottom:none !important;">
 <td class="td-bidders" style="padding:7px 0 !important; vertical-align:top !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
-<div class="bidder-item-name" style="font-weight:700 !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">1. {b1_name}</div>
+<div class="bidder-item-name" style="font-weight:normal !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">1. {b1_name}</div>
 <div class="bidder-item-loc" style="padding-left:20px !important; font-size:13px !important; color:#111111 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b1_loc}</div>
 </td>
-<td class="td-amount" style="padding:7px 14px 7px 0 !important; text-align:right !important; vertical-align:top !important; font-weight:700 !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b1_amt}</td>
+<td class="td-amount" style="padding:7px 0 !important; text-align:center !important; vertical-align:top !important; font-weight:normal !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b1_amt}</td>
 </tr>
 <tr style="border:none !important; border-bottom:none !important;">
 <td class="td-bidders" style="padding:7px 0 !important; vertical-align:top !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
-<div class="bidder-item-name" style="font-weight:700 !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">2. {b2_name}</div>
+<div class="bidder-item-name" style="font-weight:normal !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">2. {b2_name}</div>
 <div class="bidder-item-loc" style="padding-left:20px !important; font-size:13px !important; color:#111111 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b2_loc}</div>
 </td>
-<td class="td-amount" style="padding:7px 14px 7px 0 !important; text-align:right !important; vertical-align:top !important; font-weight:700 !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b2_amt}</td>
+<td class="td-amount" style="padding:7px 0 !important; text-align:center !important; vertical-align:top !important; font-weight:normal !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b2_amt}</td>
 </tr>
 <tr style="border:none !important; border-bottom:none !important;">
 <td class="td-bidders" style="padding:7px 0 !important; vertical-align:top !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">
-<div class="bidder-item-name" style="font-weight:700 !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">3. {b3_name}</div>
+<div class="bidder-item-name" style="font-weight:normal !important; font-size:13.5px !important; font-family:'Times New Roman',Times,Georgia,serif !important;">3. {b3_name}</div>
 <div class="bidder-item-loc" style="padding-left:20px !important; font-size:13px !important; color:#111111 !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b3_loc}</div>
 </td>
-<td class="td-amount" style="padding:7px 14px 7px 0 !important; text-align:right !important; vertical-align:top !important; font-weight:700 !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b3_amt}</td>
+<td class="td-amount" style="padding:7px 0 !important; text-align:center !important; vertical-align:top !important; font-weight:normal !important; font-size:13.5px !important; border:none !important; font-family:'Times New Roman',Times,Georgia,serif !important;">{b3_amt}</td>
 </tr>
 </tbody>
 </table>
@@ -3171,6 +3243,120 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
+# Smooth Mouse-Move Parallax Controller for Main Page (Leaves Overlay Untouched)
+# -----------------------------------------------------------------------------
+components.html("""
+<script>
+(function() {
+    try {
+        const pWin = window.parent;
+        const pDoc = window.parent.document;
+        if (!pWin || !pDoc) return;
+
+        // Ensure ambient spotlight glow element exists under document.body
+        let glow = pDoc.getElementById('main-parallax-glow');
+        if (!glow) {
+            glow = pDoc.createElement('div');
+            glow.id = 'main-parallax-glow';
+            glow.className = 'main-parallax-glow';
+            pDoc.body.prepend(glow);
+        }
+
+        // Avoid duplicate listeners across Streamlit script reruns
+        if (pWin.__mainParallaxActive) return;
+        pWin.__mainParallaxActive = true;
+
+        let targetX = 0;
+        let targetY = 0;
+        let currentX = 0;
+        let currentY = 0;
+        let isRunning = false;
+
+        function isOverlayOpen() {
+            try {
+                const ov = pDoc.getElementById('preview-modal-overlay');
+                if (ov && !ov.classList.contains('is-hidden')) return true;
+                const promptModal = pDoc.getElementById('another-prompt-modal');
+                if (promptModal && promptModal.classList.contains('is-open')) return true;
+                if (pDoc.body.classList.contains('prompt-active')) return true;
+            } catch(e) {}
+            return false;
+        }
+
+        function updateParallax() {
+            if (isOverlayOpen()) {
+                targetX = 0;
+                targetY = 0;
+            }
+
+            // Smooth linear interpolation (LERP)
+            currentX += (targetX - currentX) * 0.075;
+            currentY += (targetY - currentY) * 0.075;
+
+            pDoc.documentElement.style.setProperty('--parallax-x', currentX.toFixed(4));
+            pDoc.documentElement.style.setProperty('--parallax-y', currentY.toFixed(4));
+
+            const delta = Math.abs(targetX - currentX) + Math.abs(targetY - currentY);
+            if (delta > 0.0004) {
+                pWin.requestAnimationFrame(updateParallax);
+            } else {
+                currentX = targetX;
+                currentY = targetY;
+                pDoc.documentElement.style.setProperty('--parallax-x', currentX.toFixed(4));
+                pDoc.documentElement.style.setProperty('--parallax-y', currentY.toFixed(4));
+                isRunning = false;
+            }
+        }
+
+        function wakeLoop() {
+            if (!isRunning) {
+                isRunning = true;
+                pWin.requestAnimationFrame(updateParallax);
+            }
+        }
+
+        function handlePointerMove(e) {
+            if (isOverlayOpen()) {
+                targetX = 0;
+                targetY = 0;
+                wakeLoop();
+                return;
+            }
+
+            const w = pWin.innerWidth || pDoc.documentElement.clientWidth || 1200;
+            const h = pWin.innerHeight || pDoc.documentElement.clientHeight || 800;
+            const x = e.clientX;
+            const y = e.clientY;
+
+            // Normalized to [-1, 1] relative to viewport center
+            targetX = Math.max(-1, Math.min(1, ((x / w) - 0.5) * 2));
+            targetY = Math.max(-1, Math.min(1, ((y / h) - 0.5) * 2));
+
+            wakeLoop();
+        }
+
+        function handlePointerLeave() {
+            targetX = 0;
+            targetY = 0;
+            wakeLoop();
+        }
+
+        pWin.addEventListener('mousemove', handlePointerMove, { passive: true });
+        pDoc.addEventListener('mousemove', handlePointerMove, { passive: true });
+        pWin.addEventListener('mouseleave', handlePointerLeave, { passive: true });
+        pDoc.addEventListener('mouseleave', handlePointerLeave, { passive: true });
+        pWin.addEventListener('blur', handlePointerLeave, { passive: true });
+
+        // Kickoff first frame
+        wakeLoop();
+    } catch(err) {
+        console.warn('Parallax init notice:', err);
+    }
+})();
+</script>
+""", height=0)
+
+# -----------------------------------------------------------------------------
 # Section 1: General Canvass Information
 # -----------------------------------------------------------------------------
 with st.container():
@@ -3204,25 +3390,29 @@ with st.container():
                 "Month",
                 placeholder="10",
                 label_visibility="collapsed",
-                key="ac_month",
-                on_change=sync_rfq_date_from_ac
+                key="ac_month"
             )
         with ac_c4:
             ac_year_input = st.text_input(
                 "Year",
                 placeholder="26",
                 label_visibility="collapsed",
-                key="ac_year",
-                on_change=sync_rfq_date_from_ac
+                key="ac_year"
             )
 
-        clean_ac_code = ac_code_input.strip() if ac_code_input.strip() else "0001B"
-        clean_ac_month = ac_month_input.strip() if ac_month_input.strip() else "10"
-        clean_ac_month = clean_ac_month.zfill(2) if clean_ac_month.isdigit() else clean_ac_month
-        clean_ac_year = ac_year_input.strip() if ac_year_input.strip() else "26"
-        if len(clean_ac_year) > 2 and clean_ac_year.isdigit():
-            clean_ac_year = clean_ac_year[-2:]
-        ac_number_input = f"AC-{clean_ac_code}-{clean_ac_month}-{clean_ac_year}"
+        clean_ac_code = ac_code_input.strip()
+        clean_ac_month = ac_month_input.strip()
+        clean_ac_year = ac_year_input.strip()
+        
+        parts = ["AC"]
+        if clean_ac_code:
+            parts.append(clean_ac_code)
+        if clean_ac_month:
+            parts.append(clean_ac_month)
+        if clean_ac_year:
+            parts.append(clean_ac_year)
+            
+        ac_number_input = "-".join(parts) if len(parts) > 1 else "AC-0001B-10-26"
         st.caption(f"Document Abstract No.: **{ac_number_input}**")
 
     with col_meta2:
@@ -3232,8 +3422,7 @@ with st.container():
             "RFQ Closing Date",
             key="rfq_closing_date",
             format="MM/DD/YYYY",
-            label_visibility="collapsed",
-            on_change=sync_ac_from_rfq_date
+            label_visibility="collapsed"
         )
         if isinstance(rfq_date_input, datetime.date):
             formatted_opened_date = rfq_date_input.strftime("%B %d, %Y")
@@ -3674,7 +3863,7 @@ if generate_clicked:
                 unsafe_allow_html=True
             )
             
-            tpl = DocxTemplate(template_path)
+            tpl = DocxTemplate(load_sanitized_docx_template(template_path))
             tpl.render(context, autoescape=True)
             
             out_stream = io.BytesIO()
@@ -3805,6 +3994,12 @@ if st.session_state.generated_doc_bytes is not None:
             const modalEl = pDoc.getElementById('another-prompt-modal');
             if (modalEl && modalEl.parentElement !== pDoc.body) {{
                 pDoc.body.appendChild(modalEl);
+            }}
+
+            // Ensure preview overlay modal is mounted directly under document.body so it is 100% independent of page transforms
+            const ovEl = pDoc.getElementById('preview-modal-overlay');
+            if (ovEl && ovEl.parentElement !== pDoc.body) {{
+                pDoc.body.appendChild(ovEl);
             }}
 
             // Always update persistent head delegation script
